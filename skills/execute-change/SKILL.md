@@ -151,7 +151,7 @@ Run the checks in this order:
    in the ledger's Decisions block when check 8 creates it.
 4. **OpenSpec CLI installed and current.** Ask (AskUserQuestion) before
    installing or updating anything. The commands, the version-comparison
-   rule, and the session-restart warning a regenerated `opsx` flow triggers
+   rule, and the session-restart warning that regenerated OpenSpec skills trigger
    are in that same `## OpenSpec: detect, install, update` section of
    `references/preflight.md`.
 5. **Companion skills.** The run depends on `plan-eng-review` (step 2 and
@@ -378,7 +378,7 @@ step` and a resume keep their meaning: a light run's ledger goes 0, 1, 6,
 | Step | Light route |
 |---|---|
 | 0 | As on the full route, plus check 6a. The baseline prep runs as before; the first step 6 group waits for it, as before. |
-| 1 | **Light author** — Opus subagent on the `Step 1 (light)` template in `references/step-prompts.md`, which defines every artifact it writes. It does NOT invoke the `/opsx:propose` flow, which writes every artifact of the schema, `design.md` included, and would re-plan a brief that is already the plan. No `design.md`. |
+| 1 | **Light author** — Opus subagent on the `Step 1 (light)` template in `references/step-prompts.md`, which defines every artifact it writes. It does NOT invoke the `openspec-propose` skill, which writes every artifact of the schema, `design.md` included, and would re-plan a brief that is already the plan. No `design.md`. |
 | 1, acceptance | The files exist (`proposal.md`, `tasks.md`, and either at least one delta or `skip_specs: true`); `openspec validate <id> --strict` passes; and you, the lead, run three mechanical checks on `tasks.md`: every group has a model, a blocked-by line, and at least one verify clause; the file lists of groups sharing a parallel group are disjoint; every listed file exists in the run root or is marked new. As on the full route, record the change ID in the ledger when the author returns, before these checks. A failed check is a failed step 1 (one retry with the failure fed back, then pause). Then the first checkpoint commit: the change artifacts plus step 1's `CONTEXT.md` / `docs/adr/` files. |
 | 2 to 5 | Skipped. The Step log records one line: `Steps 2-5: skipped (light route)`. `Last completed step` goes from 1 straight to 6. |
 | 6 | As on the full route. The step 6 template's read list names `design.md` and the spec deltas "if present", on both routes. |
@@ -500,9 +500,8 @@ which hold the pause rules; never loop on a file that will not arrive.
 
 Subagent (Opus) on the step 1 template in
 [`references/step-prompts.md`](references/step-prompts.md), which invokes
-the repo's own OpenSpec propose skill — the `/opsx:propose` flow; its
-generated skill name varies by CLI version (e.g. `openspec-propose` or
-`openspec-propose-change`). Afterwards these must exist: `proposal.md`,
+the repo's own OpenSpec propose skill, `openspec-propose`. Afterwards
+these must exist: `proposal.md`,
 `design.md`, the spec deltas, and `tasks.md` carrying, per task group, a
 model, a parallel-group marking, a file list (parallel safety depends on
 it), and verify clauses. Any `CONTEXT.md` and `docs/adr/` files the author
@@ -546,8 +545,7 @@ A verdict of `APPROVED` with zero required changes and zero decisions →
 skip steps 4–5 entirely and make the first checkpoint commit now, with the
 contents the commit model above defines. Otherwise:
 subagent (Opus) applies the review's Required plan changes via the repo's
-OpenSpec update skill (the `/opsx:update` flow; generated name varies by
-CLI version, e.g. `openspec-update-change`) AND folds the user's answered
+OpenSpec update skill, `openspec-update-change`, AND folds the user's answered
 decisions into the report's Decisions block — always one subagent, one
 pass, launched after the step 3 answers are in (or at once, when step 3 had
 nothing to ask). Its report ends with a `QUOTES` section: per required
@@ -783,7 +781,8 @@ green: commit the simplification changes by pathspec.
    commit list, leftover processes killed, the run root, and the remaining
    manual steps verbatim: deploy to the dev environment and smoke-test,
    update the work-folder CLAUDE.md files, delete the plan brief, the
-   ledger, and the reports folder, `opsx:archive` the change, and open the
+   ledger, and the reports folder, archive the change (the
+   `openspec-archive-change` skill or `openspec archive <id>`), and open the
    PR. When the run had its own worktree, one more manual step follows the
    PR: remove it with `git worktree remove <path>`. A reused checkout has
    no worktree, so leave that step out rather than telling the user to
