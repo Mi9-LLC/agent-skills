@@ -97,13 +97,13 @@ openspec context
 
 Current OpenSpec CLIs fail loudly when run outside a managed root — exit
 code 1, with `Error: No OpenSpec root found from the current directory.`
-on stderr (verified on 1.9.0 and again on 1.11.0). Ordering caveat: this
+on stderr (verified on 1.9.0, 1.11.0, and 2.2.0). Ordering caveat: this
 check needs the CLI — if `openspec` is not installed and `config.yaml` is
 absent, run the install path below first, then come back; a "command not
 found" failure must never be read as "not an OpenSpec repo".
 
 **Non-zero exit → ask the user, do not just stop.** This skill only works
-where the `opsx:` command set does, so the run cannot proceed as it
+where the OpenSpec skills do, so the run cannot proceed as it
 stands — but ending on a printed explanation is how a user misses that
 the run stopped at all. This is a blocking AskUserQuestion, and the run
 waits on the answer:
@@ -114,26 +114,33 @@ waits on the answer:
   session as ordinary work: no run branch, no checkpoint commits, and
   none of the review or audit gates.
 - **Run `openspec init` here, then continue the run.** This writes an
-  `openspec/` directory and Claude command files into the repo, so it
+  `openspec/` directory and the OpenSpec skill files into the repo, so it
   changes the repo before any plan work begins. A repo that is not
   OpenSpec-managed is usually that way on purpose, which is why the
   first option is the recommended one.
 
 **Initialize (the user chose to make the repo managed).** Do the version
 check FIRST, not after. `openspec init` writes the repo's instruction and
-command files, so an outdated CLI puts outdated files into a brand-new
+skill files, so an outdated CLI puts outdated files into a brand-new
 root, and nothing later in the run corrects them. Run the version
 comparison from "Update (CLI outdated)" below and take its update path if
 the local CLI is behind, then:
 
 ```bash
-openspec init --tools claude
+openspec init --tools claude --scope project
 ```
 
 - **`--tools claude` is required, not cosmetic.** Without it, `init`
   prompts for the tool list. An unattended run then hangs on a prompt
   nobody is watching. `--tools` accepts `all`, `none`, or a
   comma-separated list; `claude` is the one this skill needs.
+- **`--scope project` is required too.** Since OpenSpec 2.0, `init`
+  without a scope flag, an `OPENSPEC_SKILLS_SCOPE` variable, or a saved
+  setting installs the skills globally (`~/.agents/skills/`, every project
+  on this machine) and writes none into the repo. `project` puts them in
+  `.agents/skills/`, linked into `.claude/skills/openspec-*` (copied
+  there on Windows), so they are committed with the repo and teammates
+  who clone it get them.
 - **Do not pass `--force` by default.** It is documented as "auto-cleanup
   legacy files without prompting", so it deletes without asking. If
   `init` stops on a legacy-file question, that is a real user decision —
@@ -141,9 +148,9 @@ openspec init --tools claude
 - `--no-animation` replaces the animated welcome screen with a static
   one, which is the better choice when the output is being read by the
   lead rather than a person.
-- `init` creates `.claude/commands/opsx/`, so the session-restart rule
-  under "Update" applies here too: commands and skills are scanned at
-  session start.
+- `init` creates `.agents/skills/` and the `.claude/skills/openspec-*`
+  links or copies, so the session-restart rule under "Update" applies here too:
+  skills are scanned at session start.
 - Confirm the result with `openspec context` before continuing. A zero
   exit means the root resolves; anything else means initialization did
   not take, and that is a stop-and-ask, not something to retry blindly.
@@ -154,7 +161,7 @@ On yes:
 
 ```bash
 npm install -g @fission-ai/openspec@latest
-openspec update        # run inside the repo — regenerates the opsx commands/skills
+openspec update        # run inside the repo — regenerates the OpenSpec skills
 ```
 
 **Update (CLI outdated).** Compare versions:
@@ -175,10 +182,10 @@ version comparison is therefore always against `npm view`, never against
 `openspec update`'s output.
 
 **Session-restart warning.** If `openspec update` regenerated
-`.claude/commands/opsx/` or `.claude/skills/openspec-*` files, the running
-session may not see the new versions: commands and skills are scanned at
+`.agents/skills/` or `.claude/skills/openspec-*` files, the running
+session may not see the new versions: skills are scanned at
 session start. Tell the user, and ask whether to restart the session before
-executing (recommended — the run depends on the `opsx:` flows being current)
+executing (recommended — the run depends on the OpenSpec skills being current)
 or continue with the current one.
 
 ## Companion skills
@@ -202,13 +209,12 @@ Newly installed skills carry the same session-restart warning as an
 OpenSpec update: they are scanned at session start, so recommend a restart
 before executing.
 
-The pipeline also invokes the repo's own OpenSpec flows — the propose
-flow at step 1 and the update flow at step 4. Their generated skill names
-vary by CLI version (e.g. `openspec-propose` vs `openspec-propose-change`)
-— confirm a propose and an update skill exist among the
-`.claude/skills/openspec-*` files (or `.claude/commands/opsx/`); if
-missing, `openspec update` regenerates them — not `npx skills add` — with
-the same session-restart warning as above.
+The pipeline also invokes the repo's own OpenSpec skills —
+`openspec-propose` at step 1 and `openspec-update-change` at step 4.
+Confirm both exist under the repo's `.claude/skills/`, or under the user's
+`~/.claude/skills/` when the machine uses global scope; if missing,
+`openspec update` regenerates them — not `npx skills add` — with the same
+session-restart warning as above.
 
 ## Run root notes
 

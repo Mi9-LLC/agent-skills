@@ -176,10 +176,8 @@ read CONTEXT.md at the repo root (the project glossary) and every file
 under docs/adr/ (architecture decision records): use the glossary's
 canonical words in everything you write, and do not contradict an ADR —
 a brief requirement that conflicts with one is an OPEN QUESTION, not a
-call for you to make. Invoke the repo's own OpenSpec propose skill — the
-/opsx:propose flow; its installed name varies by CLI version (e.g.
-openspec-propose or openspec-propose-change, whichever exists in this
-repo's .claude/skills/) — to create the change from that brief.
+call for you to make. Invoke the repo's own OpenSpec propose skill,
+openspec-propose, to create the change from that brief.
 
 The change must include: proposal.md, design.md, the spec deltas, and
 tasks.md. tasks.md must carry, for every task group: a model column
@@ -246,8 +244,8 @@ glossary's canonical words in everything you write, and do not contradict
 an ADR — a brief requirement that conflicts with one is an OPEN QUESTION,
 not a call for you to make.
 
-Do NOT invoke the repo's OpenSpec propose skill (/opsx:propose or its
-generated name): it writes every artifact of the schema, design.md
+Do NOT invoke the repo's OpenSpec propose skill (openspec-propose): it
+writes every artifact of the schema, design.md
 included, and would re-plan a brief that is already the plan. Instead run
 `openspec new change <id>` for the scaffold, with <id> a short kebab-case
 name derived from the brief's title (if the change directory already
@@ -330,10 +328,9 @@ UNRESOLVED DECISIONS list verbatim.
 ```
 Work exclusively inside {{RUN_ROOT}} — the repo checkout for this run;
 treat it as the repository root. The OpenSpec change in {{CHANGE_DIR}} was
-reviewed. Invoke the repo's own OpenSpec update skill — the /opsx:update
-flow; its installed name varies by CLI version (e.g. openspec-update-change,
-whichever exists in this repo's .claude/skills/) — to apply these required
-changes to the change artifacts:
+reviewed. Invoke the repo's own OpenSpec update skill,
+openspec-update-change, to apply these required changes to the change
+artifacts:
 
 {{REQUIRED_CHANGES}}
 
