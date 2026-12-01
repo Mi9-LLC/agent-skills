@@ -55,7 +55,7 @@ A `.claude/commands/opsx/` folder means the repository's OpenSpec files are olde
 
 ## Before every Jira ticket
 
-1. Create the branch for the Jira ticket with `/start-ticket <Jira key>`, for example `/start-ticket STF-1234`. `/new-feature`, `/fix-bug`, `/verify-implementation` and the code improvement skills create no branch and no worktree: they work on the branch that is checked out when the session starts. `/execute-change` asks where to work (see step 3 of "New feature Jira ticket"). `/dead-code-removal` and `/update-dependencies` create their own branch, so they do not need `/start-ticket` (see "Code improvement Jira ticket").
+1. Create the branch for the Jira ticket with `/start-ticket <Jira key>`, for example `/start-ticket STF-1234`. `/new-feature`, `/fix-bug`, `/verify-implementation` and the code improvement skills create no branch and no worktree: they work on the branch that is checked out when the session starts. `/execute-change` asks where to work (see step 3 of "New feature Jira ticket"). `/dead-code-removal` creates its own branch, so it does not need `/start-ticket` (see "Code improvement Jira ticket").
    - It reads the Jira ticket's summary and type.
    - It takes the base branch from the repository's `CLAUDE.md`, and asks you when the file names none. In most Mi9 repositories the base branch is `develop`. It starts the new branch from `origin/<base branch>` after a `git fetch origin`.
    - It names the branch `bugfix/STF-1234-<words from the summary>` for a Jira Bug and `feature/STF-1234-<words from the summary>` for every other type, unless the repository's `CLAUDE.md` gives its own rule.
@@ -137,7 +137,7 @@ This covers refactoring, dead code, dependency updates and bundle size. None of 
    | Move large libraries out of the first page load of a Vite app | `/trim-initial-bundle` |
    | Simplify code you changed on this branch | `/simplify` (built into Claude Code) |
 
-   `/dead-code-removal` creates its own worktree and asks for the Jira key for its branch name. `/update-dependencies` creates its own branch, `agent/update-dependencies/...`, which has no Jira key, so the commit hook adds nothing to its commits: type the key into each commit message. Run `/start-ticket` first only for `/trim-initial-bundle`, `/simplify` and a refactor.
+   `/dead-code-removal` creates its own worktree and asks for the Jira key for its branch name. `/update-dependencies` works on the current branch when its name already has a Jira key, as a `/start-ticket` branch does. Otherwise, give the key as its first argument (`/update-dependencies STF-1234`) and it creates `feature/STF-1234-update-dependencies`. Without a key it creates `agent/update-dependencies/...`, and the commit hook adds no key to its commits. Run `/start-ticket` first for every task except `/dead-code-removal`.
 
 2. Write no spec changes: these tasks change no behavior. For a refactor across many files, run `/execute-change` with the light route. It creates an OpenSpec change with no spec changes (it sets `skip_specs: true` itself), task groups and a final audit.
 3. Run `/verify-implementation` and paste the Jira ticket.

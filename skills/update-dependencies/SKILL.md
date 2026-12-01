@@ -6,7 +6,7 @@ description: >-
   changes, migrate code where needed, and verify with a clean rebuild. Use when the user asks
   to update, upgrade, or bump packages or dependencies, check for outdated modules, or bring
   the dependency tree up to date.
-argument-hint: "[package-names...] (optional — limit the run to specific packages)"
+argument-hint: "[JIRA-KEY] [package-names...] (both optional)"
 disable-model-invocation: true
 effort: high
 allowed-tools: Bash, Read, Grep, Glob, Edit, Write, WebSearch, WebFetch, Agent
@@ -16,7 +16,7 @@ allowed-tools: Bash, Read, Grep, Glob, Edit, Write, WebSearch, WebFetch, Agent
 
 Update dependencies using a research-first workflow: bulk-update semver-safe versions, then handle each major bump individually — read its release notes, migrate the codebase for breaking changes, and verify before moving on. Works for any package manager (npm, pnpm, yarn Classic or Berry, bun) and any layout (single package or monorepo).
 
-If arguments were provided (`$ARGUMENTS`), limit the entire workflow to those packages; otherwise process everything that is outdated.
+If arguments were provided (`$ARGUMENTS`), an argument that matches `^[A-Z][A-Z0-9]+-[0-9]+$` (upper case, such as `STF-1234`) is a Jira key for the branch name (see Preflight step 4); npm package names are lower case, so the two cannot be confused. Limit the entire workflow to the other arguments, the packages; with none, process everything that is outdated.
 
 ## Current workspace state
 
@@ -50,7 +50,11 @@ Run this before anything else; everything downstream depends on it. Read `refere
 1. **Verify clean tree.** If `git status --porcelain` is non-empty, stop and ask the user to stash or commit before proceeding.
 2. `git fetch origin --prune`
 3. **Detect the default branch:** `git symbolic-ref refs/remotes/origin/HEAD` (strip to the short name). If that fails, probe `origin/main`, then `origin/master`, then `origin/develop` in order. If still ambiguous, ask the user.
-4. **Create the work branch:** `git checkout -B agent/update-dependencies/<timestamp>-<rand> origin/<default>`.
+4. **Pick the work branch.** The repositories' commit hooks and the Jira LOC Sync app read the Jira key from the branch name, so use a branch with the key when there is one:
+   - The current branch already has a Jira key right after one letters-only prefix (for example `feature/STF-1234-...`, made by `start-ticket`): work on the current branch. Create nothing. It already starts from the base branch the repository works from.
+   - Otherwise, an argument gave a Jira key: `git checkout -b 'feature/<KEY>-update-dependencies' 'origin/<default>'`. If that branch exists, ask the user what to do.
+   - Otherwise: `git checkout -B agent/update-dependencies/<timestamp>-<rand> origin/<default>`. Say in the report that commits on this branch get no `[KEY]` prefix.
+   Record whether this run created the branch.
 
 ## Step 1 — Discover
 
@@ -62,7 +66,7 @@ pnpm outdated -r
 
 Capture the full list: package, current → latest, and which workspace manifests declare it. Note that the outdated command of npm/pnpm exits non-zero when packages are outdated — that is the success case, not an error; never gate on its exit code.
 
-**Nothing outdated → stop here.** If the outdated command reports nothing at all — or nothing matching the packages named in `$ARGUMENTS` — there is no work to do. Return to the branch you were on (`git checkout -`), delete the work branch just created (`git branch -D <work-branch>`), and report "nothing to update" (naming the requested packages, if any). Do not run the remaining steps.
+**Nothing outdated → stop here.** If the outdated command reports nothing at all — or nothing matching the packages named in `$ARGUMENTS` — there is no work to do. When this run created the work branch, return to the branch you were on (`git checkout -`) and delete it (`git branch -D <work-branch>`). Never delete a branch this run did not create. Then report "nothing to update" (naming the requested packages, if any). Do not run the remaining steps.
 
 ## Step 2 — Classify and group
 

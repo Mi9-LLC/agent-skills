@@ -697,7 +697,7 @@ npx skills add https://github.com/Mi9-LLC/agent-skills --skill trim-initial-bund
 
 **What it does not do.** Commit or push (changes stay on the work branch for you to review). Run on a dirty tree or with an ambiguous lockfile (it stops and asks). Make behavioral decisions on its own — a changed runtime default or a removed feature with several replacements pauses for you. Adopt a version needing a newer Node than the project targets.
 
-**What it produces.** A safety branch `agent/update-dependencies/<timestamp>-<rand>` off the detected default branch, with the edits applied there, and an end-of-run chat report: **Updated / Migrated / Skipped-Reverted / Warnings / Branch**. Your working branch is never touched.
+**What it produces.** A work branch with the edits applied: the current branch when its name already has a Jira key (a `start-ticket` branch), `feature/<KEY>-update-dependencies` off the detected default branch when a Jira key is given as an argument, otherwise a safety branch `agent/update-dependencies/<timestamp>-<rand>` off the detected default branch, with the edits applied there, and an end-of-run chat report: **Updated / Migrated / Skipped-Reverted / Warnings / Branch**. Your working branch is never touched.
 
 **Example.**
 

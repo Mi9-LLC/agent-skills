@@ -21,7 +21,7 @@ The optional arguments scope the entire workflow to those packages and their loc
 
 ### What happens
 
-1. Creates a safety branch (`agent/update-dependencies/<timestamp>-<rand>`) from the auto-detected default branch — never touches your working branch directly.
+1. Picks the work branch: the current branch when its name already has a Jira key (a `start-ticket` branch), `feature/<KEY>-update-dependencies` from the auto-detected default branch when you pass a Jira key such as `STF-1234`, otherwise a safety branch `agent/update-dependencies/<timestamp>-<rand>` from the default branch.
 2. Discovers outdated packages, splits them into **safe** (patch/minor), **major**, and **pinned/excluded**.
 3. Applies all safe bumps in one pass and proves the build is green.
 4. Handles each major (or lockstep group) individually: fetches the real release notes, migrates the code for breaking changes, verifies, and moves on — or reverts and reports if it cannot go green.
@@ -104,7 +104,7 @@ Skill:
 
 | Step | Action |
 |------|--------|
-| Preflight | Refuse dirty tree; fetch; create `agent/update-dependencies/<ts>-<rand>` from auto-detected default branch (`git symbolic-ref refs/remotes/origin/HEAD`; fallback probe: main → master → develop) |
+| Preflight | Refuse dirty tree; fetch; use the current branch if its name has a Jira key, else create `feature/<KEY>-update-dependencies` (key given) or `agent/update-dependencies/<ts>-<rand>` from auto-detected default branch (`git symbolic-ref refs/remotes/origin/HEAD`; fallback probe: main → master → develop) |
 | 0. Detect | Package manager (npm/pnpm/yarn Classic/yarn Berry/bun) from lockfile + workspace config; workspace layout (single-package or monorepo); runtime target (`engines.node` / `.nvmrc` / `.node-version` / `node --version` major); available quality gates (`build`, `typecheck`, `lint`, `test` scripts — missing ones reported) |
 | 1. Discover | Run the package manager's outdated command |
 | 2. Classify | Safe / major / pinned-excluded; group lockstep ecosystems |
