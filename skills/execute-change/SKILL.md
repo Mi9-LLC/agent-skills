@@ -794,7 +794,11 @@ green: commit the simplification changes by pathspec.
    one: the run's own worktree, or a reused checkout where
    `git rev-parse --git-dir` and `git rev-parse --git-common-dir` differ.
    Otherwise name only the branch, rather than telling the user to remove
-   a directory that does not exist. A run that pauses or stops before this
+   a directory that does not exist. When the branch is checked out in the
+   main checkout, the line first says to switch that checkout to the base
+   branch, since `git branch -d` refuses a checked-out branch. When the run
+   reused `main`, `master`, `develop` or the base branch itself, the line
+   names no branch to delete. A run that pauses or stops before this
    step writes no `Next:` line; its message names what blocks the run.
 
 ## Pause-and-notify rules (apply at every step)
