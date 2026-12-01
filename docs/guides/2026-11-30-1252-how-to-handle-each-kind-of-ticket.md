@@ -3,7 +3,7 @@
 This guide lists the Claude Code skills to use for a Jira ticket that asks for a new feature, a bug fix or a code improvement. The skills come from the Mi9 skill catalog ([Mi9-LLC/agent-skills](https://github.com/Mi9-LLC/agent-skills)) and OpenSpec 2.2.
 
 - A skill is a set of instructions that Claude Code loads for one kind of task. Type `/<skill-name>` in Claude Code to start one.
-- Each skill in this guide ends its reply with a `Next:` line that names the next skill or step for the result it reached, so you do not need to remember the order. The steps below give the full order.
+- Each skill in the steps below, apart from `/simplify`, ends its reply with a `Next:` line that names the next skill or step for the result it reached, so you do not need to remember the order. The steps below give the full order.
 - OpenSpec keeps a written record of each change in the repository, under `openspec/changes/<change-name>/`. The record has a proposal, spec changes, a design and a task list. Archiving a change merges its spec changes into `openspec/specs/`.
 
 ## Set up once per machine
@@ -19,16 +19,16 @@ This guide lists the Claude Code skills to use for a Jira ticket that asks for a
 3. Install the catalog skills:
 
    ```powershell
-   npx skills add https://github.com/Mi9-LLC/agent-skills --skill start-ticket
-   npx skills add https://github.com/Mi9-LLC/agent-skills --skill new-feature
-   npx skills add https://github.com/Mi9-LLC/agent-skills --skill plan-eng-review
-   npx skills add https://github.com/Mi9-LLC/agent-skills --skill convert-plan-to-feature
-   npx skills add https://github.com/Mi9-LLC/agent-skills --skill verify-implementation
-   npx skills add https://github.com/Mi9-LLC/agent-skills --skill fix-bug
-   npx skills add https://github.com/Mi9-LLC/agent-skills --skill coding-standards
-   npx skills add https://github.com/Mi9-LLC/agent-skills --skill pr-review
-   npx skills add https://github.com/Mi9-LLC/agent-skills --skill pr-review-request
-   npx skills add https://github.com/Mi9-LLC/agent-skills --skill session-cleanup
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill start-ticket --global
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill new-feature --global
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill plan-eng-review --global
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill convert-plan-to-feature --global
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill verify-implementation --global
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill fix-bug --global
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill coding-standards --global
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill pr-review --global
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill pr-review-request --global
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill session-cleanup --global
    ```
 
    For code improvement Jira tickets, also install the skill the task needs: `dead-code-removal`, `update-dependencies` or `trim-initial-bundle`.
@@ -45,7 +45,7 @@ This guide lists the Claude Code skills to use for a Jira ticket that asks for a
 5. Connect Bitbucket and Jira through the Composio MCP server in Claude Code. `pr-review` and `pr-review-request` read Bitbucket pull requests through it and do not work without it. `start-ticket` reads the Jira ticket through it; without it, `start-ticket` asks you for the ticket's summary and type.
 6. Restart Claude Code. It loads skills and plugins only when a session starts.
 
-To update the skills later, run the same `npx skills add` commands again. To update the plugin, run `claude plugin marketplace update mi9-agent-skills`, then `claude plugin update execute-change@mi9-agent-skills`, then restart Claude Code.
+Without `--global`, `npx skills add` installs the skill only into the folder you run it in. To update the skills later, run the same `npx skills add` commands again. To update the plugin, run `claude plugin marketplace update mi9-agent-skills`, then `claude plugin update execute-change@mi9-agent-skills`, then restart Claude Code.
 
 ## Set up once per repository
 
@@ -55,7 +55,7 @@ A `.claude/commands/opsx/` folder means the repository's OpenSpec files are olde
 
 ## Before every Jira ticket
 
-1. Create the branch for the Jira ticket with `/start-ticket <Jira key>`, for example `/start-ticket STF-1234`. `/new-feature`, `/fix-bug`, `/verify-implementation` and the code improvement skills create no branch and no worktree: they work on the branch that is checked out when the session starts. Only `/execute-change` asks where to work (see step 3 of "New feature Jira ticket").
+1. Create the branch for the Jira ticket with `/start-ticket <Jira key>`, for example `/start-ticket STF-1234`. `/new-feature`, `/fix-bug`, `/verify-implementation` and the code improvement skills create no branch and no worktree: they work on the branch that is checked out when the session starts. `/execute-change` asks where to work (see step 3 of "New feature Jira ticket"). `/dead-code-removal` and `/update-dependencies` create their own branch, so they do not need `/start-ticket` (see "Code improvement Jira ticket").
    - It reads the Jira ticket's summary and type.
    - It takes the base branch from the repository's `CLAUDE.md`, and asks you when the file names none. In most Mi9 repositories the base branch is `develop`. It starts the new branch from `origin/<base branch>` after a `git fetch origin`.
    - It names the branch `bugfix/STF-1234-<words from the summary>` for a Jira Bug and `feature/STF-1234-<words from the summary>` for every other type, unless the repository's `CLAUDE.md` gives its own rule.
@@ -103,7 +103,7 @@ A `.claude/commands/opsx/` folder means the repository's OpenSpec files are olde
    - Make the fixes in the implementation session, then push them. Open another new session and run `/pr-review` again. When it asks how to review the new head, choose the full re-review. Its new comment marks each earlier finding as fixed, not fixed or cannot be fixed, so the reviewer sees every round.
    - Stop when every finding in the latest comment has an outcome and the verdict is `approve` or `approve with changes`. Do not run another round only to look for new LOW findings in text you just wrote.
 6. Run `/pr-review-request <pull request URL>` to get the Google Chat message that asks for a review. It posts nothing. Paste the message into Chat yourself, and type the reviewer's `@` mention again there.
-7. After a teammate merges the pull request, create a new branch, archive the change with the `openspec-archive-change` skill (or `openspec archive <change-name>`), and merge the archive through its own pull request.
+7. After a teammate merges the pull request, create a new branch with the Jira key after the prefix, for example `feature/STF-1234-archive`, archive the change with the `openspec-archive-change` skill (or `openspec archive <change-name>`), and merge the archive through its own pull request.
 8. Remove the worktree and the branch after the merge. `/session-cleanup` removes only what its own session created, and the merge usually happens in a later session. Name them in the request. In the main checkout, ask Claude to run `git -c core.longpaths=true worktree remove "..\my-repo.worktrees\STF-1234"` and `git branch -d feature/STF-1234-short-description`, or run the two commands yourself. Without `core.longpaths=true`, git on Windows fails with `Filename too long` on the deep paths in a worktree's `node_modules`. Delete the `docs/reviews/` report unless the repository's `CLAUDE.md` says to keep review reports.
 
 To start from the Jira ticket text instead of a written plan, run `/execute-change "<Jira ticket text>"`. It runs the design interview, writes the plan under `docs/up next/`, and asks you to approve the plan before it starts. Steps 4 to 8 stay the same.
@@ -133,7 +133,9 @@ This covers refactoring, dead code, dependency updates and bundle size. None of 
    | Move large libraries out of the first page load of a Vite app | `/trim-initial-bundle` |
    | Simplify code you changed on this branch | `/simplify` (built into Claude Code) |
 
-2. Do not create an OpenSpec change. For a refactor across many files, run `/execute-change` with the light route and set `skip_specs: true` in the change's `.openspec.yaml`. The run then has task groups and a final audit, and no spec changes.
+   `/dead-code-removal` creates its own worktree and asks for the Jira key for its branch name. `/update-dependencies` creates its own branch, `agent/update-dependencies/...`, which has no Jira key, so the commit hook adds nothing to its commits: type the key into each commit message. Run `/start-ticket` first only for `/trim-initial-bundle`, `/simplify` and a refactor.
+
+2. Write no spec changes: these tasks change no behavior. For a refactor across many files, run `/execute-change` with the light route. It creates an OpenSpec change with no spec changes (it sets `skip_specs: true` itself), task groups and a final audit.
 3. Run `/verify-implementation` and paste the Jira ticket.
 4. Push the branch and open the pull request in Bitbucket, with the Jira key in its title.
 5. Run `/pr-review <pull request URL>` and give every finding an outcome, as in step 5 of "New feature Jira ticket".
