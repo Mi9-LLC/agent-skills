@@ -11,7 +11,7 @@ description: >-
   this ticket". It never pushes, commits or changes the ticket. Do NOT use it to remove branches or
   worktrees (session-cleanup), for the branch question inside an /execute-change run, or to create
   a branch that has no Jira key ("create a branch called x"), which is a plain git command.
-argument-hint: "<JIRA-KEY> [branch|worktree]"
+argument-hint: "<JIRA-KEY>"
 disallowed-tools: Edit, Write, NotebookEdit
 ---
 
@@ -45,7 +45,6 @@ text and what is usual in other repositories do not.
    ask the user where new worktrees go.
 3. Take the Jira key from the first argument. It must match `^[A-Za-z][A-Za-z0-9]+-[0-9]+$`.
    Upper-case it. Missing or not matching: ask for it.
-4. A second argument `branch` or `worktree` answers Step 6 in advance.
 
 ## Step 2: Read the ticket
 
@@ -132,7 +131,8 @@ The name is `<prefix><KEY>-<slug>`.
 ## Step 6: Where to work
 
 Skip this step when Step 5 entered a worktree or found the branch checked out here. When the
-second argument said `branch` or `worktree`, skip the question but not the dirty-tree rule below.
+user's request already says which one ("set up a worktree for STF-88"), skip the question but not
+the dirty-tree rule below.
 
 Ask one question: a new branch in this checkout, or a new worktree. Put these facts in the
 question:
@@ -145,7 +145,7 @@ question:
 Recommend the worktree when the tree is dirty. `git switch` carries uncommitted changes to the new
 branch, so they would end up in this ticket's work. Recommend this checkout when it is clean.
 
-A dirty tree and the choice "this checkout" (also from the `branch` argument): say that the
+A dirty tree and the choice "this checkout" (also when the request asked for it): say that the
 changes must be committed or stashed first, and stop. You never commit, stash or discard the
 user's changes.
 

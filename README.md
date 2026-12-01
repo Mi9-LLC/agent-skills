@@ -164,7 +164,7 @@ The two gates are deliberate counterparts: `plan-eng-review` catches problems wh
 
 **Requirements.** git. The Composio MCP server with an active Jira connection is optional: without it the skill asks for the ticket's summary and type instead of guessing them.
 
-**How to run.** `/start-ticket <JIRA-KEY> [branch|worktree]`, or ask in plain words ("start work on STF-1234"). The second argument answers the where-to-work question in advance. Declares `disallowed-tools: Edit, Write, NotebookEdit`: it writes no files and works through git commands only.
+**How to run.** `/start-ticket <JIRA-KEY>`, or ask in plain words ("start work on STF-1234"). It asks whether to work in this checkout or in a new worktree, unless the request already says which ("start STF-1234 in a worktree"). Declares `disallowed-tools: Edit, Write, NotebookEdit`: it writes no files and works through git commands only.
 
 **Use it for.** The first step of every Jira ticket, before `/new-feature` or `/systematic-debugging`, which work on whatever branch is checked out when they start.
 
@@ -177,7 +177,9 @@ The two gates are deliberate counterparts: `plan-eng-review` catches problems wh
 **Example.**
 
 ```
-You: /start-ticket STF-1234 worktree
+You: /start-ticket STF-1234
+Claude: New branch in this checkout, or a new worktree? (worktree recommended: 3 uncommitted files)
+You: worktree
 Claude: STF-1234: Show the store name on receipts (Story, To Do).
   Branch: feature/STF-1234-show-the-store-name-on (new)
   Base: develop ("Base branch: develop" in CLAUDE.md)
