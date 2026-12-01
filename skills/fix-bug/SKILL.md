@@ -257,6 +257,20 @@ written. Decide which case applies before you plan the fix:
 **Phase 4 is done when** the new test passes, the full suite passes, and the fix
 sits at the cause you named in Phase 1 — not one layer downstream of it.
 
+**End the final reply with one `Next:` line**, chosen by the result:
+
+- Phase 4 done, for a Jira ticket: `Next: run /verify-implementation with the
+  Jira ticket's acceptance criteria. Then push the branch, open the pull request
+  with the Jira key in its title, and run /pr-review <pull request URL> in a new
+  session.` When the fix has an OpenSpec change, add `Archive the OpenSpec change
+  after the pull request is merged.`
+- Phase 4 done, with no Jira ticket or pull request ahead (for example a failing
+  test fixed on the spot): give only the next step that applies, or no line.
+- Phase 4 not done (3 failed fixes, no root cause found, a gate still failing):
+  the line names what must be settled first, not the next skill.
+- When this skill runs as a subagent, write no `Next:` line; the lead knows the
+  next step.
+
 ## Red flags — stop and return to Phase 1
 
 Each of these is a thought you'll actually have, and the reason it's wrong. If you

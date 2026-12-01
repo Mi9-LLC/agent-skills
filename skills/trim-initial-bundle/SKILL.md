@@ -178,6 +178,16 @@ Rebuild and prove it (recipes in `references/verification.md`):
 
 Report before/after initial-load sizes for the affected library and overall.
 
+End the report with one `Next:` line that follows from the result. When every
+Phase 5 check passed: review the changes and commit them on the current branch,
+then run `/verify-implementation` with the Jira ticket, push the branch, open the
+pull request in Bitbucket with the Jira key in its title, and run
+`/pr-review <URL>` in a new Claude Code session. When a Phase 5 check failed, the
+line names that check and the library as what must be fixed first. When the run
+stopped before Phase 4 (no candidate found, or the plan not approved), the line
+says that no file was changed. When this skill runs as a subagent inside another
+skill, it writes no `Next:` line.
+
 ## Pitfalls (these cost real time — internalize them)
 
 - **Source lies; artifacts don't.** Every "obvious" source fix in this domain has

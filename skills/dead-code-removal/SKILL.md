@@ -363,6 +363,15 @@ Then end with one message that contains:
 An open question for the user goes under Left, together with what it blocks. It never replaces
 the report.
 
+End the message with one `Next:` line that follows from the result. When every step in the
+scope set in Step 2b is committed and the final check found no new gate failure and no hit that is
+not allowed, it reads: run `/verify-implementation` with the Jira ticket in the worktree `<path>`
+on branch `<name>`, then push the branch, open the pull request in Bitbucket with the Jira key in
+its title, and run `/pr-review <URL>` in a new Claude Code session. Otherwise it names what must
+be done first: the steps still waiting for commit approval, the new gate failure or name-search
+hit to fix, or the open question under Left. When this skill runs as a subagent inside another
+skill, it writes no `Next:` line.
+
 Leave the worktree in place. Removing it is the user's decision once the branch is merged.
 
 ## Tools that find unused code

@@ -38,7 +38,14 @@ long one does not get read.
      for it;
   3. each difference you found between the description and the diff;
   4. anything the user should fix before sending, such as a secret in the diff;
-  5. when you could not read the diff, that the message rests on the pasted text alone.
+  5. when you could not read the diff, that the message rests on the pasted text alone;
+  6. a last line that starts `Next:` and says what to do after a teammate merges the pull request:
+     when its diff stat lists `openspec/changes/<name>/`, archive that change (the
+     `openspec-archive-change` skill or `openspec archive <name>`) through its own pull request;
+     then remove the worktree, if you made one, and the source branch, named. With several pull
+     requests, name the change and the branch of each. Leave the archive out when you did not read
+     the diff stat. Running as a subagent, leave this line out; the session that launched you knows
+     the next step.
 
   Nothing else goes in the note: not how you chose a word, not what the message already says, and
   not a list of everything you did not read.
@@ -367,6 +374,9 @@ The note above the block:
 
 > `@<reviewer>` is a placeholder. In Chat, replace it by typing `@` and choosing the person from the
 > suggestion menu.
+>
+> Next: after a teammate merges the pull request, remove the worktree, if you made one, and the
+> branch `bugfix/ORD-340-duplicate-shipments`.
 
 The block:
 

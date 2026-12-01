@@ -454,6 +454,21 @@ fixing the gaps hides whether the pass ran at all.
 
    Running as a subagent, the report is the run's return value. Do not rely on chat text reaching
    the session that launched you; say in the return value whether the comment was posted.
+5. **End the terminal reply with one `Next:` line.** It goes in the terminal reply only, never in
+   the posted comment, and it also ends the reply when `--no-comment` stopped the run after Step 7.
+   It follows this review's result:
+
+   - **Findings in this review, or earlier findings Step 6 marked not fixed.** Give each one an
+     outcome: fix it in the implementation session and push, reply to the review comment with the
+     reason the finding is wrong, or create a Jira ticket and reply with its key. After any fix, run
+     `/pr-review <pull request URL>` again in a new Claude Code session and choose the full
+     re-review. When no finding needs a fix and the verdict is approve or approve with changes,
+     `/pr-review-request <pull request URL>` follows the replies.
+   - **No such findings, and the verdict is approve or approve with changes.**
+     `/pr-review-request <pull request URL>`.
+
+   A run that Step 2 stopped writes no `Next:` line, only the reason it stopped. Running as a
+   subagent, write no `Next:` line; the session that launched you knows the next step.
 
 ## When a finding turns out to be wrong
 

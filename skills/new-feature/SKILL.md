@@ -114,7 +114,12 @@ When the punch list is empty:
 4. Enter plan mode per project conventions. Many repos require switching to Opus and producing a plan with a recommended Claude model per phase (Opus / Sonnet / Haiku) and a brief rationale.
 5. Do not start writing code until the plan is approved.
 
-Once the plan is approved, the catalog chain continues: `plan-eng-review` reviews the plan (the gate before code), then `convert-plan-to-feature` decomposes it into per-feature specs.
+End the message that presents the plan with one `Next:` line, naming the plan file plan mode wrote (under `~/.claude/plans/`). Check whether the repository root has an `openspec/` folder first:
+
+- With `openspec/`: `Next: run /plan-eng-review on <plan path> and apply its required changes. Then run /execute-change "<plan path>" and choose the current branch and the full route.`
+- Without `openspec/`: `Next: run /plan-eng-review on <plan path> and apply its required changes. Then run /convert-plan-to-feature on it.`
+
+If questions are still open or the plan is not written, the `Next:` line names what must be finished first instead. When this skill runs as a subagent, write no `Next:` line; the lead knows the next step.
 
 ## Recommendation hygiene
 

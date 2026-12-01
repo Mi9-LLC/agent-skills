@@ -110,3 +110,6 @@ One row per criterion — including derived criteria, with the table labeled
 Statuses: `MET` / `NOT MET` / `UNVERIFIED` — with the reviewer's own
 evidence, never the implementer's checkbox. Any `NOT MET` or `UNVERIFIED`
 row must be reflected in Findings or in the verdict rationale.
+
+After section 6 comes the one `Next:` line that `SKILL.md` Step 5 describes,
+left out when the skill runs as a subagent.

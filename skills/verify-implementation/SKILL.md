@@ -198,6 +198,17 @@ evidence) is in
 conversational text along the way.** Findings written as chat output never
 reach the coordinator; the agent looks idle when it has actually finished.
 
+The report ends with one `Next:` line that follows the verdict. `CLEAN` or
+`FIXED`: push the branch and open the pull request in Bitbucket with the Jira
+key in its title (when the claim was a pull request, it exists already, so
+only push), then run `/pr-review <pull request URL>` in a new Claude Code
+session, never in the session that wrote the code. When the claim was a
+`convert-plan-to-feature` feature file and the initiative's `REQUIREMENTS.md`
+still lists a feature that is not `done`, the line names that feature file
+instead, to implement and verify next. `NEEDS ATTENTION`: fix what the report
+lists first, then run `/verify-implementation` again. When run as a subagent,
+write no `Next:` line; the coordinator knows the next step.
+
 ## Worked example
 
 A caching optimization marked list pages as permanently fresh, arguing the

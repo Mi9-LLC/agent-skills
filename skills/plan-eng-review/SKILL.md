@@ -296,6 +296,24 @@ says so. Nothing runs automatically, and no other AI system is involved.
   The old report is replaced wholesale; resolved decisions carry forward.
 - **APPROVED / APPROVED WITH CHANGES** → the plan moves on: decompose it
   with `convert-plan-to-feature`, or implement it.
+- **End the terminal reply with one `Next:` line**, chosen by the verdict
+  and by whether the repository root has an `openspec/` folder (check it).
+  It goes in the reply only, never in the plan file, where the closing
+  marker stays last.
+  - `NEEDS REVISION`: `Next: fix the plan (the items above), then run
+    /plan-eng-review again.`
+  - `APPROVED WITH CHANGES`: the line starts with `apply the required plan
+    changes, then` and continues as for `APPROVED`.
+  - `APPROVED`, with `openspec/`: `Next: run /execute-change "<plan path>"
+    and choose the current branch and the full route.`
+  - `APPROVED`, without `openspec/`: `Next: run /convert-plan-to-feature on
+    <plan path>.`
+  - A plan pasted into the chat has no `<plan path>`: the line starts with
+    `save the plan to a file, then`.
+  - The review did not finish (no plan found, a tool call failed): the
+    line names what must be fixed first. When this skill runs as a subagent
+    (for example in `execute-change` step 2), write no `Next:` line; the
+    lead knows the next step.
 - Either way, **this skill never proceeds to implementation itself** — the
   review ends when the report is delivered.
 - **Never commits or pushes.**

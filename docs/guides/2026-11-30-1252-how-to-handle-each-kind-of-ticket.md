@@ -3,6 +3,7 @@
 This guide lists the Claude Code skills to use for a Jira ticket that asks for a new feature, a bug fix or a code improvement. The skills come from the Mi9 skill catalog ([Mi9-LLC/agent-skills](https://github.com/Mi9-LLC/agent-skills)) and OpenSpec 2.2.
 
 - A skill is a set of instructions that Claude Code loads for one kind of task. Type `/<skill-name>` in Claude Code to start one.
+- Each skill in this guide ends its reply with a `Next:` line that names the next skill or step for the result it reached, so you do not need to remember the order. The steps below give the full order.
 - OpenSpec keeps a written record of each change in the repository, under `openspec/changes/<change-name>/`. The record has a proposal, spec changes, a design and a task list. Archiving a change merges its spec changes into `openspec/specs/`.
 
 ## Set up once per machine

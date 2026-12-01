@@ -331,6 +331,11 @@ during writing are the ones that miss underestimation:
   block, verbatim.
 - Report the created tree and a one-line summary per feature. Flag anything the
   source plan left ambiguous instead of papering over it.
+- End the report with one `Next:` line: `Next: implement the features in
+  parallel-group order (group 1 first), then run /verify-implementation on
+  each feature file.` If open questions block a feature or a file was
+  skipped, the line names what must be answered first. When this skill runs
+  as a subagent, write no `Next:` line; the lead knows the next step.
 
 ## Example
 

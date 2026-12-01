@@ -780,13 +780,22 @@ green: commit the simplification changes by pathspec.
 4. **STOP.** Report to the user: verdicts per step, decisions taken, the
    commit list, leftover processes killed, the run root, and the remaining
    manual steps verbatim: deploy to the dev environment and smoke-test,
-   update the work-folder CLAUDE.md files, delete the plan brief, the
-   ledger, and the reports folder, archive the change (the
-   `openspec-archive-change` skill or `openspec archive <id>`), and open the
-   PR. When the run had its own worktree, one more manual step follows the
-   PR: remove it with `git worktree remove <path>`. A reused checkout has
-   no worktree, so leave that step out rather than telling the user to
-   remove a directory that does not exist.
+   update the work-folder CLAUDE.md files, and delete the plan brief, the
+   ledger, and the reports folder. End the report with one `Next:` line
+   that gives the rest in order: push the branch and open the pull request
+   in Bitbucket with the Jira key in its title; run
+   `/pr-review <pull request URL>` in a new Claude Code session, never in this one, because
+   the session that wrote the code confirms its own work; after the merge,
+   archive the change (the `openspec-archive-change` skill or
+   `openspec archive <id>`) through its own pull request; then remove the
+   worktree and the branch from the main checkout with
+   `git -c core.longpaths=true worktree remove "<path>"` and
+   `git branch -d '<branch>'`. Name the worktree only when the run root is
+   one: the run's own worktree, or a reused checkout where
+   `git rev-parse --git-dir` and `git rev-parse --git-common-dir` differ.
+   Otherwise name only the branch, rather than telling the user to remove
+   a directory that does not exist. A run that pauses or stops before this
+   step writes no `Next:` line; its message names what blocks the run.
 
 ## Pause-and-notify rules (apply at every step)
 
