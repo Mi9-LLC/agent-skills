@@ -456,7 +456,13 @@ fixing the gaps hides whether the pass ran at all.
    the session that launched you; say in the return value whether the comment was posted.
 5. **End the terminal reply with one `Next:` line.** It goes in the terminal reply only, never in
    the posted comment, and it also ends the reply when `--no-comment` stopped the run after Step 7.
-   It follows this review's result:
+   First decide who ran the review. The author ran it when `git config user.email` equals the
+   author email of the pull request's commits in the pinned checkout, or `git config user.name`
+   equals the pull request author's display name from Step 1. A different person is a reviewer.
+   When neither check can be made, use the author's line and say that the check was not made.
+   For a reviewer, the line is: `Next: the author gives each finding an outcome; approve the pull
+   request or request changes in Bitbucket.` With no findings and verdict approve: `Next: approve
+   the pull request in Bitbucket.` For the author, it follows this review's result:
 
    - **Findings in this review, or earlier findings Step 6 marked not fixed.** Give each one an
      outcome: fix it in the implementation session and push, reply to the review comment with the
