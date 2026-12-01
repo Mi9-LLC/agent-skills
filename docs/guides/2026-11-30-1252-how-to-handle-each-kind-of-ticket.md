@@ -87,13 +87,19 @@ A `.claude/commands/opsx/` folder means the repository's OpenSpec files are olde
 
 ## New feature Jira ticket
 
-1. Run `/new-feature` and paste the Jira ticket. It reads the code, asks about every open design decision until none is left, and then switches to plan mode to write the plan.
-2. Run `/plan-eng-review` on the plan. Apply its required changes. Continue only when its verdict is `APPROVED` or `APPROVED WITH CHANGES`.
-3. Run `/execute-change "<path to the plan file>"`. Plan mode saves the plan under `~/.claude/plans/`. The run asks two questions before it starts.
+This section is for a repository with an `openspec/` folder. For a repository without one, see the last rule in "Rules for every Jira ticket".
+
+1. Run `/execute-change "<Jira ticket text>"`, with the Jira ticket's description and acceptance criteria as the text. Before it writes any code, the run:
+   - reads the relevant code with a research subagent and asks you about every open design decision, with a recommended answer for each;
+   - writes the plan under `docs/up next/` and asks you to approve or revise it.
+2. To start from a plan you already have, run `/execute-change "<path to the plan file>"` instead. A plan written in plan mode is saved under `~/.claude/plans/`. If you designed the feature with `/new-feature`, plan mode ends with an approval dialog:
+   - Choose "No, keep planning". Both "Yes" choices make Claude implement the plan in the current session, without the OpenSpec change and without the review.
+   - Then press `Shift+Tab` to leave plan mode, and run `/execute-change "<path to the plan file>"`. Do not press `Shift+Tab` while the dialog is open: there it approves the plan.
+3. The run asks two questions before it starts work.
    - Where to work. Choose the current branch: `/start-ticket` already created the Jira ticket's branch, and its worktree if you chose one. The other two options create a second branch, `agent/execute-change/<run name>`, from the repository's default branch, and the commit hooks do not find the Jira key in that name.
    - Which route. Choose full. See "Full or light route" below.
 
-   The run writes the OpenSpec change, reviews it, implements each task group, audits the result with `verify-implementation`, and validates the change with `openspec validate --strict`. It commits at each checkpoint. It does not push, open a pull request, deploy or archive the change.
+   The run writes the OpenSpec change, reviews it with `plan-eng-review` (full route), implements each task group, audits the result with `verify-implementation`, and validates the change with `openspec validate --strict`. It commits at each checkpoint. It does not push, open a pull request, deploy or archive the change.
 4. Push the branch and open the pull request in Bitbucket, with the Jira key in its title.
 5. Review your own pull request before you ask a teammate.
    - Open a new Claude Code session for the review, in a new terminal running `claude` or as a new session in the desktop app. IMPORTANT: Never run `/pr-review` in the session that wrote or fixed the code.
@@ -105,8 +111,6 @@ A `.claude/commands/opsx/` folder means the repository's OpenSpec files are olde
 6. Run `/pr-review-request <pull request URL>` to get the Google Chat message that asks for a review. It posts nothing. Paste the message into Chat yourself, and type the reviewer's `@` mention again there.
 7. After a teammate merges the pull request, create a new branch with the Jira key after the prefix, for example `feature/STF-1234-archive`, archive the change with the `openspec-archive-change` skill (or `openspec archive <change-name>`), and merge the archive through its own pull request.
 8. Remove the worktree and the branch after the merge. `/session-cleanup` removes only what its own session created, and the merge usually happens in a later session. Name them in the request. In the main checkout, ask Claude to run `git -c core.longpaths=true worktree remove "..\my-repo.worktrees\STF-1234"` and `git branch -d feature/STF-1234-short-description`, or run the two commands yourself. Without `core.longpaths=true`, git on Windows fails with `Filename too long` on the deep paths in a worktree's `node_modules`. Delete the `docs/reviews/` report unless the repository's `CLAUDE.md` says to keep review reports.
-
-To start from the Jira ticket text instead of a written plan, run `/execute-change "<Jira ticket text>"`. It runs the design interview, writes the plan under `docs/up next/`, and asks you to approve the plan before it starts. Steps 4 to 8 stay the same.
 
 ## Bug fix Jira ticket
 
@@ -169,7 +173,7 @@ Do not use OpenSpec "stores" (specs shared across repositories). They are in bet
 - The repository's own `CLAUDE.md` names its quality checks (lint, type check, tests, build), its base branch, and its commit and changelog rules. Those rules take precedence over this guide.
 - Run the quality checks before you push. `/execute-change` and `/verify-implementation` run them for you. Run them yourself after any manual edit.
 - `coding-standards` applies whenever Claude writes code. Claude uses built-in features and libraries the project already has before it writes custom code, and asks before it adds a dependency.
-- In a repository without an `openspec/` folder, do not use `/execute-change`. Use plan mode, then `/plan-eng-review`, then `/convert-plan-to-feature`, then implement each feature file, then run `/verify-implementation` on each one.
+- In a repository without an `openspec/` folder, do not use `/execute-change`. Run `/new-feature`. At plan mode's approval dialog, choose "No, keep planning", then run `/plan-eng-review` on the plan. Then press `Shift+Tab` to leave plan mode, run `/convert-plan-to-feature`, implement each feature file, and run `/verify-implementation` on each one.
 - Implementation and review always run in separate Claude Code sessions. This is mandatory. The session that wrote the code knows what the code is meant to do, so it confirms its own work instead of checking it. Every `/pr-review` round starts in a new session, and every fix goes back to the implementation session.
 - Do not send `/pr-review-request` while a finding in your latest `/pr-review` comment has no outcome.
 - A reviewer can also run `/pr-review <pull request URL>`. Its comment shows which findings from your last round are still open.

@@ -116,8 +116,10 @@ When the punch list is empty:
 
 End the message that presents the plan with one `Next:` line, naming the plan file plan mode wrote (under `~/.claude/plans/`). Check whether the repository root has an `openspec/` folder first:
 
-- With `openspec/`: `Next: run /plan-eng-review on <plan path> and apply its required changes. Then run /execute-change "<plan path>" and choose the current branch and the full route.`
-- Without `openspec/`: `Next: run /plan-eng-review on <plan path> and apply its required changes. Then run /convert-plan-to-feature on it.`
+- With `openspec/`: `Next: at the approval dialog, choose "No, keep planning" (a "Yes" makes Claude implement the plan here, without the OpenSpec change). Then press Shift+Tab to leave plan mode and run /execute-change "<plan path>" with the current branch and the full route; the full route reviews the plan with plan-eng-review.`
+- Without `openspec/`: `Next: at the approval dialog, choose "No, keep planning" and run /plan-eng-review on <plan path>. Then press Shift+Tab to leave plan mode and run /convert-plan-to-feature on it.`
+
+In a repository with `openspec/`, also say once, before the interview starts, that `/execute-change "<Jira ticket text>"` runs the same kind of design interview and continues into the OpenSpec change, so the user can switch to it.
 
 If questions are still open or the plan is not written, the `Next:` line names what must be finished first instead. When this skill runs as a subagent, write no `Next:` line; the lead knows the next step.
 
