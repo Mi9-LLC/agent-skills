@@ -1,0 +1,159 @@
+# How To Handle Each Kind Of Jira Ticket With Claude Code
+
+This guide lists the Claude Code skills to use for a Jira ticket that asks for a new feature, a bug fix or a code improvement. The skills come from the Mi9 skill catalog ([Mi9-LLC/agent-skills](https://github.com/Mi9-LLC/agent-skills)) and OpenSpec 2.2.
+
+- A skill is a set of instructions that Claude Code loads for one kind of task. Type `/<skill-name>` in Claude Code to start one.
+- OpenSpec keeps a written record of each change in the repository, under `openspec/changes/<change-name>/`. The record has a proposal, spec changes, a design and a task list. Archiving a change merges its spec changes into `openspec/specs/`.
+
+## Set up once per machine
+
+1. Install Node.js 22.20.0 or later. The OpenSpec npm package requires it.
+2. Install the OpenSpec command-line tool, and check that it reports version 2.2.0 or later:
+
+   ```powershell
+   npm install -g @fission-ai/openspec@latest
+   openspec --version
+   ```
+
+3. Install the catalog skills:
+
+   ```powershell
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill new-feature
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill plan-eng-review
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill convert-plan-to-feature
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill verify-implementation
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill systematic-debugging
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill coding-standards
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill pr-review
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill pr-review-request
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill session-cleanup
+   ```
+
+   For code improvement Jira tickets, also install the skill the task needs: `dead-code-removal`, `update-dependencies` or `trim-initial-bundle`.
+
+4. Install `execute-change` as a plugin. It needs hooks, and `npx skills add` does not install hooks.
+
+   ```powershell
+   claude plugin marketplace add Mi9-LLC/agent-skills
+   claude plugin install execute-change@mi9-agent-skills
+   ```
+
+5. Connect Bitbucket through the Composio MCP server in Claude Code. `pr-review` and `pr-review-request` read Bitbucket pull requests through it and do not work without it.
+6. Restart Claude Code. It loads skills and plugins only when a session starts.
+
+To update the skills later, run the same `npx skills add` commands again. To update the plugin, run `claude plugin marketplace update mi9-agent-skills`, then `claude plugin update execute-change@mi9-agent-skills`, then restart Claude Code.
+
+## Set up once per repository
+
+A repository that uses OpenSpec carries its own OpenSpec skills (`openspec-propose`, `openspec-apply-change`, `openspec-archive-change` and others) in `.claude/skills/` and `.agents/skills/`.
+
+A `.claude/commands/opsx/` folder means the repository's OpenSpec files are older than OpenSpec 2.0. Run `openspec update` in the repository root, commit the result on its own branch, and merge it before you start a Jira ticket there.
+
+## Before every Jira ticket
+
+1. Pull the latest base branch. The repository's `CLAUDE.md` names it. In most Mi9 repositories it is `develop`.
+2. Create a branch with the Jira key right after the prefix, for example `feature/STF-1234-short-description` or `bugfix/STF-1234-short-description`. In a repository with `.githooks/prepare-commit-msg`, that hook reads the key from this position and adds `[STF-1234]` to every commit message. Put no other `<letters>-<digits>` pair there, because the hook takes the first one as the Jira key.
+3. Create the branch yourself. `/new-feature`, `/systematic-debugging`, `/verify-implementation` and the code improvement skills create no branch and no worktree: they work on the branch that is checked out when the session starts. Only `/execute-change` asks where to work (see step 3 of "New feature Jira ticket").
+   - Work in the main checkout when nothing else uses it:
+
+     ```powershell
+     git switch develop
+     git pull
+     git switch -c bugfix/STF-1234-short-description
+     ```
+
+   - Use a separate git worktree when you need to keep working in the main checkout, or when you work on several Jira tickets at the same time. Each worktree has its own folder and its own branch:
+
+     ```powershell
+     git fetch origin
+     git worktree add ..\worktrees\STF-1234 -b bugfix/STF-1234-short-description origin/develop
+     cd ..\worktrees\STF-1234
+     ```
+
+     A new worktree has no installed dependencies. Install them in it (for example `pnpm install`) before you run the skills, and start Claude Code in the worktree folder. `/session-cleanup` removes the worktree after the merge.
+   - Two Jira tickets that change the same files conflict when the second one is merged. Merge the base branch into the second branch before you open its pull request.
+4. Copy the Jira ticket's description and acceptance criteria. You paste them into Claude Code in the steps below, and the skills check the work against them.
+
+## New feature Jira ticket
+
+1. Run `/new-feature` and paste the Jira ticket. It reads the code, asks about every open design decision until none is left, and then switches to plan mode to write the plan.
+2. Run `/plan-eng-review` on the plan. Apply its required changes. Continue only when its verdict is `APPROVED` or `APPROVED WITH CHANGES`.
+3. Run `/execute-change "<path to the plan file>"`. Plan mode saves the plan under `~/.claude/plans/`. The run asks two questions before it starts.
+   - Where to work. Choose the current branch, a new branch in the current checkout, or a separate git worktree. Choose the separate worktree if you need to keep working in the repository during the run.
+   - Which route. Choose full. See "Full or light route" below.
+
+   The run writes the OpenSpec change, reviews it, implements each task group, audits the result with `verify-implementation`, and validates the change with `openspec validate --strict`. It commits at each checkpoint. It does not push, open a pull request, deploy or archive the change.
+4. Push the branch and open the pull request in Bitbucket, with the Jira key in its title.
+5. Review your own pull request before you ask a teammate.
+   - Open a new Claude Code session for the review, in a new terminal running `claude` or as a new session in the desktop app. IMPORTANT: Never run `/pr-review` in the session that wrote or fixed the code.
+   - In the new session, run `/pr-review <pull request URL>`. It checks the diff for bugs, security problems and `CLAUDE.md` violations, checks every claim in the commit messages and the pull request description, and runs the repository's quality checks.
+   - It posts a summary comment on the pull request without asking first. It writes the full report to `docs/reviews/pr-review-<repo>-<number>.md` in your checkout and does not commit it.
+   - Give every finding one of three outcomes, at every severity (CRITICAL, HIGH, MEDIUM and LOW). Fix it on the branch. Reply to the review comment with the reason if the finding is wrong. Create a Jira ticket and reply with its key if the fix is outside this Jira ticket's scope.
+   - Make the fixes in the implementation session, then push them. Open another new session and run `/pr-review` again. When it asks how to review the new head, choose the full re-review. Its new comment marks each earlier finding as fixed, not fixed or cannot be fixed, so the reviewer sees every round.
+   - Stop when every finding in the latest comment has an outcome and the verdict is `approve` or `approve with changes`. Do not run another round only to look for new LOW findings in text you just wrote.
+6. Run `/pr-review-request <pull request URL>` to get the Google Chat message that asks for a review. It posts nothing. Paste the message into Chat yourself, and type the reviewer's `@` mention again there.
+7. After a teammate merges the pull request, create a new branch, archive the change with the `openspec-archive-change` skill (or `openspec archive <change-name>`), and merge the archive through its own pull request.
+8. Run `/session-cleanup` to delete the merged branch, the worktree and temporary files. Delete the `docs/reviews/` report unless the repository's `CLAUDE.md` says to keep review reports.
+
+To start from the Jira ticket text instead of a written plan, run `/execute-change "<Jira ticket text>"`. It runs the design interview, writes the plan under `docs/up next/`, and asks you to approve the plan before it starts. Steps 4 to 8 stay the same.
+
+## Bug fix Jira ticket
+
+1. Run `/systematic-debugging` and paste the Jira ticket. It builds a command that reproduces the bug, tests the likely causes one at a time, writes a regression test that fails because of the bug, and then fixes the cause. After three failed fixes, it stops and asks you to review the approach.
+2. Check whether a file under `openspec/specs/` describes the behavior the fix changes. If one does, record the fix as an OpenSpec change. Write a short plan, run `/execute-change` on it, and choose the light route. When it asks where to work, choose the current branch: it already holds the regression test and the fix from step 1. If none does, the pull request and the Jira ticket are the record.
+3. Run `/verify-implementation` and paste the Jira ticket's acceptance criteria. Fix what it reports.
+4. Push the branch and open the pull request in Bitbucket, with the Jira key in its title.
+5. Run `/pr-review <pull request URL>` and give every finding an outcome, as in step 5 of "New feature Jira ticket".
+6. Run `/pr-review-request <pull request URL>`. After the merge, run `/session-cleanup`, as in steps 6 and 8 of "New feature Jira ticket".
+
+## Code improvement Jira ticket
+
+This covers refactoring, dead code, dependency updates and bundle size. None of these tasks changes behavior.
+
+1. Use the skill for the task:
+
+   | Task | Skill |
+   |---|---|
+   | Remove dead code listed in an existing analysis | `/dead-code-removal` |
+   | Update npm dependencies | `/update-dependencies` |
+   | Move large libraries out of the first page load of a Vite app | `/trim-initial-bundle` |
+   | Simplify code you changed on this branch | `/simplify` (built into Claude Code) |
+
+2. Do not create an OpenSpec change. For a refactor across many files, run `/execute-change` with the light route and set `skip_specs: true` in the change's `.openspec.yaml`. The run then has task groups and a final audit, and no spec changes.
+3. Run `/verify-implementation` and paste the Jira ticket.
+4. Push the branch and open the pull request in Bitbucket, with the Jira key in its title.
+5. Run `/pr-review <pull request URL>` and give every finding an outcome, as in step 5 of "New feature Jira ticket".
+6. Run `/pr-review-request <pull request URL>`. After the merge, run `/session-cleanup`, as in steps 6 and 8 of "New feature Jira ticket".
+
+## Full or light route
+
+`/execute-change` recommends a route from what the plan touches. Choose full when the plan touches any of these:
+
+- a shared contract, meaning an exported type, function, schema or API that another package or repository uses;
+- infrastructure or data, meaning deploy scripts, cloud resources, CI or database migrations;
+- sensitive code, meaning auth, permissions, secrets, locks, concurrency or caching;
+- more than one package, or more than 8 files.
+
+The full route runs `plan-eng-review` on the OpenSpec change before anyone writes code. The light route skips that review and writes no `design.md`. If you are unsure, choose full.
+
+## Jira ticket that spans several repositories
+
+The tools handle one repository at a time.
+
+1. Write one plan that lists the repositories in the order you will merge and deploy them.
+2. Run one `/execute-change` per repository, in that order.
+3. Use the same Jira key in every branch name and pull request title.
+4. Run `/pr-review <pull request URL>` on each pull request, each in a new session, and give every finding an outcome.
+5. Send one `/pr-review-request` message with all the pull request URLs.
+
+Do not use OpenSpec "stores" (specs shared across repositories). They are in beta in OpenSpec 2.2.
+
+## Rules for every Jira ticket
+
+- The repository's own `CLAUDE.md` names its quality checks (lint, type check, tests, build), its base branch, and its commit and changelog rules. Those rules take precedence over this guide.
+- Run the quality checks before you push. `/execute-change` and `/verify-implementation` run them for you. Run them yourself after any manual edit.
+- `coding-standards` applies whenever Claude writes code. Claude uses built-in features and libraries the project already has before it writes custom code, and asks before it adds a dependency.
+- In a repository without an `openspec/` folder, do not use `/execute-change`. Use plan mode, then `/plan-eng-review`, then `/convert-plan-to-feature`, then implement each feature file, then run `/verify-implementation` on each one.
+- Implementation and review always run in separate Claude Code sessions. This is mandatory. The session that wrote the code knows what the code is meant to do, so it confirms its own work instead of checking it. Every `/pr-review` round starts in a new session, and every fix goes back to the implementation session.
+- Do not send `/pr-review-request` while a finding in your latest `/pr-review` comment has no outcome.
+- A reviewer can also run `/pr-review <pull request URL>`. Its comment shows which findings from your last round are still open.
