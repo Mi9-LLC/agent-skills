@@ -109,16 +109,15 @@ To start from the Jira ticket text instead of a written plan, run `/execute-chan
 
 ## Bug fix Jira ticket
 
-1. Run `/fix-bug` and paste the Jira ticket. It builds a command that reproduces the bug, tests the likely causes one at a time, writes a regression test that fails because of the bug, and then fixes the cause. After three failed fixes, it stops and asks you to review the approach.
-2. Check whether a file under `openspec/specs/` describes the behavior the fix changes. If none does, the pull request and the Jira ticket are the record. If one does, record the fix as an OpenSpec change on the same branch:
-   - Run the `openspec-propose` skill, paste the Jira ticket, and say that the fix is already written. It writes `proposal.md`, the spec change and `tasks.md` (and `design.md` only when the change needs one). It does not change code.
-   - Mark every task in `tasks.md` as done (`- [x]`). `openspec archive` asks before it archives a change with unticked tasks, and stops unless you confirm.
-   - Run `openspec validate <change-name> --strict`, and commit the change folder together with the fix.
-   - Do not use `/execute-change` here. It implements the tasks itself and audits only the commits it makes, so it does not see a fix that already exists.
+1. Run `/fix-bug` and paste the Jira ticket. It builds a command that reproduces the bug, tests the likely causes one at a time, and finds the root cause. After three failed fixes, it stops and asks you to review the approach.
+2. Before it changes code, Claude writes a plan for you to approve when the repository's `CLAUDE.md` asks for plan mode, as the Nexus repositories do. In a repository with `openspec/specs/`, the plan (or the reply, without plan mode) says whether the fix needs an OpenSpec change, and why:
+   - A spec describes the behavior and the fix changes it, or the fix adds a rule a spec should state, such as a new check: the plan's first step is the OpenSpec change, with the full spec text. After you approve, it writes the change with `openspec-propose`, writes a regression test that fails because of the bug, fixes the cause, marks every task done, runs `openspec validate <change-name> --strict`, and puts the change folder in the same commit as the fix.
+   - The spec already describes the right behavior, or no spec describes it: no OpenSpec change. The plan quotes the spec line, or names the words it searched for.
+   - Check that decision when you approve the plan. Do not use `/execute-change` for a bug fix: it implements the tasks itself and audits only the commits it makes.
 3. Run `/verify-implementation` and paste the Jira ticket's acceptance criteria. Fix what it reports.
 4. Push the branch and open the pull request in Bitbucket, with the Jira key in its title.
 5. Run `/pr-review <pull request URL>` and give every finding an outcome, as in step 5 of "New feature Jira ticket".
-6. Run `/pr-review-request <pull request URL>`. After the merge, remove the worktree and the branch, as in steps 6 and 8 of "New feature Jira ticket". If step 2 created an OpenSpec change, archive it after the merge, as in step 7 of "New feature Jira ticket".
+6. Run `/pr-review-request <pull request URL>`. After the merge, remove the worktree and the branch, as in steps 6 and 8 of "New feature Jira ticket". If the fix has an OpenSpec change, archive it after the merge, as in step 7 of "New feature Jira ticket".
 
 ## Code improvement Jira ticket
 

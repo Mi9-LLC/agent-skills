@@ -157,6 +157,48 @@ Apply the scientific method. One variable at a time.
 each with its prediction, and one specific, testable top hypothesis in the form
 "X is the root cause because Y".
 
+### Before Phase 4: does an OpenSpec spec cover the fix?
+
+Skip this section when the repository has no `openspec/specs/` folder.
+
+In a repository that uses OpenSpec, a fix that changes specified behavior is
+recorded as an OpenSpec change on the same branch, reviewed before any code is
+written. Decide which case applies before you plan the fix:
+
+1. **Search the specs.** Grep `openspec/specs/` for the behavior the fix changes or
+   adds: the feature, the names of the things involved, the error message, the rule.
+   Use the words of the root cause and of the ticket.
+2. **Pick the case.**
+   - **A spec describes this behavior and the fix changes what it says, or the fix
+     adds a rule a spec should state** (a new check, a new limit, a new error, a
+     new allowed value): this needs an OpenSpec change.
+   - **A spec describes the behavior correctly and the code does not follow it:**
+     no OpenSpec change. The fix restores what the spec already says.
+   - **No spec describes the behavior:** no OpenSpec change.
+3. **Write the decision into the plan** (into your reply, when there is no plan).
+   Quote the requirement line with its file path, or list the words you searched
+   for and say that no spec describes the behavior. The user checks this decision
+   when they approve the plan.
+4. **When the fix needs an OpenSpec change,** the plan's first step is that change:
+   - its name, in the form the repository's archived changes use (for example
+     `stf-1398-mapping-write-lock`);
+   - the full spec text: each ADDED or MODIFIED requirement with at least one
+     scenario, written out in the plan, not summarized.
+
+   After the user approves the plan:
+   1. Run the repository's `openspec-propose` skill with that text. Say that the
+      spec text is decided and that the fix is written in Phase 4. It writes
+      `proposal.md`, the spec change and `tasks.md`, and changes no code.
+   2. Do Phase 4: the failing test, then the fix.
+   3. Mark every task in `tasks.md` done (`- [x]`), since `openspec archive` asks
+      before it archives a change with unticked tasks.
+   4. Run `openspec validate <change-name> --strict`.
+   5. The change folder goes into the same commit as the test and the fix.
+
+   Do not run `/execute-change` or `openspec-apply-change` for this change: both
+   implement the tasks themselves. Do not archive the change; that happens after
+   the pull request is merged.
+
 ### Phase 4 — Fix the cause, behind a test
 
 1. **Write a failing test that reproduces the bug first.** The smallest repro that
