@@ -87,7 +87,7 @@ A `.claude/commands/opsx/` folder means the repository's OpenSpec files are olde
 1. Run `/new-feature` and paste the Jira ticket. It reads the code, asks about every open design decision until none is left, and then switches to plan mode to write the plan.
 2. Run `/plan-eng-review` on the plan. Apply its required changes. Continue only when its verdict is `APPROVED` or `APPROVED WITH CHANGES`.
 3. Run `/execute-change "<path to the plan file>"`. Plan mode saves the plan under `~/.claude/plans/`. The run asks two questions before it starts.
-   - Where to work. Choose the current branch, a new branch in the current checkout, or a separate git worktree. Choose the separate worktree if you need to keep working in the repository during the run.
+   - Where to work. Choose the current branch: `/start-ticket` already created the Jira ticket's branch, and its worktree if you chose one. The other two options create a second branch, `agent/execute-change/<date-time>-<plan name>`, where the commit hooks do not find the Jira key right after the prefix.
    - Which route. Choose full. See "Full or light route" below.
 
    The run writes the OpenSpec change, reviews it, implements each task group, audits the result with `verify-implementation`, and validates the change with `openspec validate --strict`. It commits at each checkpoint. It does not push, open a pull request, deploy or archive the change.
@@ -153,8 +153,8 @@ The full route runs `plan-eng-review` on the OpenSpec change before anyone write
 The tools handle one repository at a time.
 
 1. Write one plan that lists the repositories in the order you will merge and deploy them.
-2. Run one `/execute-change` per repository, in that order.
-3. Use the same Jira key in every branch name and pull request title.
+2. Run `/start-ticket <Jira key>` in each repository, with the same Jira key. Each repository gets its own branch, and its own worktree if you choose one.
+3. Run one `/execute-change` per repository, in that order. Use the same Jira key in every pull request title.
 4. Run `/pr-review <pull request URL>` on each pull request, each in a new session, and give every finding an outcome.
 5. Send one `/pr-review-request` message with all the pull request URLs.
 
