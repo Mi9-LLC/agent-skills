@@ -18,6 +18,7 @@ This guide lists the Claude Code skills to use for a Jira ticket that asks for a
 3. Install the catalog skills:
 
    ```powershell
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill start-ticket
    npx skills add https://github.com/Mi9-LLC/agent-skills --skill new-feature
    npx skills add https://github.com/Mi9-LLC/agent-skills --skill plan-eng-review
    npx skills add https://github.com/Mi9-LLC/agent-skills --skill convert-plan-to-feature
@@ -38,7 +39,7 @@ This guide lists the Claude Code skills to use for a Jira ticket that asks for a
    claude plugin install execute-change@mi9-agent-skills
    ```
 
-5. Connect Bitbucket through the Composio MCP server in Claude Code. `pr-review` and `pr-review-request` read Bitbucket pull requests through it and do not work without it.
+5. Connect Bitbucket and Jira through the Composio MCP server in Claude Code. `pr-review` and `pr-review-request` read Bitbucket pull requests through it and do not work without it. `start-ticket` reads the Jira ticket through it; without it, `start-ticket` asks you for the ticket's summary and type.
 6. Restart Claude Code. It loads skills and plugins only when a session starts.
 
 To update the skills later, run the same `npx skills add` commands again. To update the plugin, run `claude plugin marketplace update mi9-agent-skills`, then `claude plugin update execute-change@mi9-agent-skills`, then restart Claude Code.
@@ -51,9 +52,16 @@ A `.claude/commands/opsx/` folder means the repository's OpenSpec files are olde
 
 ## Before every Jira ticket
 
-1. Pull the latest base branch. The repository's `CLAUDE.md` names it. In most Mi9 repositories it is `develop`.
-2. Create a branch with the Jira key right after the prefix, for example `feature/STF-1234-short-description` or `bugfix/STF-1234-short-description`. In a repository with `.githooks/prepare-commit-msg`, that hook reads the key from this position and adds `[STF-1234]` to every commit message. Put no other `<letters>-<digits>` pair there, because the hook takes the first one as the Jira key.
-3. Create the branch yourself. `/new-feature`, `/systematic-debugging`, `/verify-implementation` and the code improvement skills create no branch and no worktree: they work on the branch that is checked out when the session starts. Only `/execute-change` asks where to work (see step 3 of "New feature Jira ticket").
+1. Create the branch for the Jira ticket with `/start-ticket <Jira key>`, for example `/start-ticket STF-1234`. `/new-feature`, `/systematic-debugging`, `/verify-implementation` and the code improvement skills create no branch and no worktree: they work on the branch that is checked out when the session starts. Only `/execute-change` asks where to work (see step 3 of "New feature Jira ticket").
+   - It reads the Jira ticket's summary and type.
+   - It takes the base branch from the repository's `CLAUDE.md`, and asks you when the file names none. In most Mi9 repositories the base branch is `develop`. It starts the new branch from `origin/<base branch>` after a `git fetch origin`.
+   - It names the branch `bugfix/STF-1234-<words from the summary>` for a Jira Bug and `feature/STF-1234-<words from the summary>` for every other type, unless the repository's `CLAUDE.md` gives its own rule.
+   - It asks whether to create the branch in the current checkout or in a separate git worktree. Add `branch` or `worktree` after the key to skip the question, for example `/start-ticket STF-1234 worktree`. Use a worktree when you need to keep working in the main checkout, or when you work on several Jira tickets at the same time. Each worktree has its own folder and its own branch.
+   - For a worktree, it creates the folder `..\<repository folder>.worktrees\STF-1234` next to the main checkout, installs the dependencies in it, and switches the session into it.
+   - It does not push, commit or change the Jira ticket. The first push of the new branch needs `git push -u origin <branch name>`.
+   - A new worktree holds only the files git tracks. The skill lists the git-ignored files that the main checkout has and the worktree does not, such as `.env`. Copy the ones you need yourself.
+2. Keep the Jira key right after the prefix when you name a branch by hand. In a repository with `.githooks/prepare-commit-msg`, that hook reads the Jira key from the branch name and adds `[STF-1234]` to every commit message. The hook exists in two versions. One version takes the first `STF-<digits>` anywhere in the branch name, so it adds nothing for a key from another Jira project. The other version takes a key at the start of the branch name or right after one prefix made of letters only, such as `feature/`, and works for any Jira project. The Jira LOC Sync app, which writes the number of changed lines to the Jira ticket after a merge, takes the first known Jira key in the branch name. A branch name works with all three when it has one prefix made of letters only, then the Jira key, and no other `<letters>-<digits>` pair before the key.
+3. If you cannot use `/start-ticket`, create the branch yourself.
    - Work in the main checkout when nothing else uses it:
 
      ```powershell
@@ -62,15 +70,15 @@ A `.claude/commands/opsx/` folder means the repository's OpenSpec files are olde
      git switch -c bugfix/STF-1234-short-description
      ```
 
-   - Use a separate git worktree when you need to keep working in the main checkout, or when you work on several Jira tickets at the same time. Each worktree has its own folder and its own branch:
+   - Or create a separate git worktree. Replace `my-repo` with the folder name of the main checkout:
 
      ```powershell
      git fetch origin
-     git worktree add ..\worktrees\STF-1234 -b bugfix/STF-1234-short-description origin/develop
-     cd ..\worktrees\STF-1234
+     git -c core.longpaths=true worktree add --no-track -b bugfix/STF-1234-short-description ..\my-repo.worktrees\STF-1234 origin/develop
+     cd ..\my-repo.worktrees\STF-1234
      ```
 
-     A new worktree has no installed dependencies. Install them in it (for example `pnpm install`) before you run the skills, and start Claude Code in the worktree folder. `/session-cleanup` removes the worktree after the merge.
+     A new worktree has no installed dependencies. Install them in it (for example `pnpm install`) before you run the skills, and start Claude Code in the worktree folder.
    - Two Jira tickets that change the same files conflict when the second one is merged. Merge the base branch into the second branch before you open its pull request.
 4. Copy the Jira ticket's description and acceptance criteria. You paste them into Claude Code in the steps below, and the skills check the work against them.
 
@@ -93,18 +101,22 @@ A `.claude/commands/opsx/` folder means the repository's OpenSpec files are olde
    - Stop when every finding in the latest comment has an outcome and the verdict is `approve` or `approve with changes`. Do not run another round only to look for new LOW findings in text you just wrote.
 6. Run `/pr-review-request <pull request URL>` to get the Google Chat message that asks for a review. It posts nothing. Paste the message into Chat yourself, and type the reviewer's `@` mention again there.
 7. After a teammate merges the pull request, create a new branch, archive the change with the `openspec-archive-change` skill (or `openspec archive <change-name>`), and merge the archive through its own pull request.
-8. Run `/session-cleanup` to delete the merged branch, the worktree and temporary files. Delete the `docs/reviews/` report unless the repository's `CLAUDE.md` says to keep review reports.
+8. Remove the worktree and the branch after the merge. `/session-cleanup` removes only what its own session created, and the merge usually happens in a later session. Name them in the request. In the main checkout, ask Claude to run `git -c core.longpaths=true worktree remove ..\my-repo.worktrees\STF-1234` and `git branch -d feature/STF-1234-short-description`, or run the two commands yourself. Without `core.longpaths=true`, git on Windows fails with `Filename too long` on the deep paths in a worktree's `node_modules`. Delete the `docs/reviews/` report unless the repository's `CLAUDE.md` says to keep review reports.
 
 To start from the Jira ticket text instead of a written plan, run `/execute-change "<Jira ticket text>"`. It runs the design interview, writes the plan under `docs/up next/`, and asks you to approve the plan before it starts. Steps 4 to 8 stay the same.
 
 ## Bug fix Jira ticket
 
 1. Run `/systematic-debugging` and paste the Jira ticket. It builds a command that reproduces the bug, tests the likely causes one at a time, writes a regression test that fails because of the bug, and then fixes the cause. After three failed fixes, it stops and asks you to review the approach.
-2. Check whether a file under `openspec/specs/` describes the behavior the fix changes. If one does, record the fix as an OpenSpec change. Write a short plan, run `/execute-change` on it, and choose the light route. When it asks where to work, choose the current branch: it already holds the regression test and the fix from step 1. If none does, the pull request and the Jira ticket are the record.
+2. Check whether a file under `openspec/specs/` describes the behavior the fix changes. If none does, the pull request and the Jira ticket are the record. If one does, record the fix as an OpenSpec change on the same branch:
+   - Run the `openspec-propose` skill, paste the Jira ticket, and say that the fix is already written. It writes `proposal.md`, the spec change and `tasks.md` (and `design.md` only when the change needs one). It does not change code.
+   - Mark every task in `tasks.md` as done (`- [x]`). `openspec archive` asks before it archives a change with unticked tasks, and stops unless you confirm.
+   - Run `openspec validate <change-name> --strict`, and commit the change folder together with the fix.
+   - Do not use `/execute-change` here. It implements the tasks itself and audits only the commits it makes, so it does not see a fix that already exists.
 3. Run `/verify-implementation` and paste the Jira ticket's acceptance criteria. Fix what it reports.
 4. Push the branch and open the pull request in Bitbucket, with the Jira key in its title.
 5. Run `/pr-review <pull request URL>` and give every finding an outcome, as in step 5 of "New feature Jira ticket".
-6. Run `/pr-review-request <pull request URL>`. After the merge, run `/session-cleanup`, as in steps 6 and 8 of "New feature Jira ticket".
+6. Run `/pr-review-request <pull request URL>`. After the merge, remove the worktree and the branch, as in steps 6 and 8 of "New feature Jira ticket". If step 2 created an OpenSpec change, archive it after the merge, as in step 7 of "New feature Jira ticket".
 
 ## Code improvement Jira ticket
 
@@ -123,7 +135,7 @@ This covers refactoring, dead code, dependency updates and bundle size. None of 
 3. Run `/verify-implementation` and paste the Jira ticket.
 4. Push the branch and open the pull request in Bitbucket, with the Jira key in its title.
 5. Run `/pr-review <pull request URL>` and give every finding an outcome, as in step 5 of "New feature Jira ticket".
-6. Run `/pr-review-request <pull request URL>`. After the merge, run `/session-cleanup`, as in steps 6 and 8 of "New feature Jira ticket".
+6. Run `/pr-review-request <pull request URL>`. After the merge, remove the worktree and the branch, as in steps 6 and 8 of "New feature Jira ticket".
 
 ## Full or light route
 
