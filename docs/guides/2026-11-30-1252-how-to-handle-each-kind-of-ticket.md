@@ -87,7 +87,7 @@ A `.claude/commands/opsx/` folder means the repository's OpenSpec files are olde
 1. Run `/new-feature` and paste the Jira ticket. It reads the code, asks about every open design decision until none is left, and then switches to plan mode to write the plan.
 2. Run `/plan-eng-review` on the plan. Apply its required changes. Continue only when its verdict is `APPROVED` or `APPROVED WITH CHANGES`.
 3. Run `/execute-change "<path to the plan file>"`. Plan mode saves the plan under `~/.claude/plans/`. The run asks two questions before it starts.
-   - Where to work. Choose the current branch: `/start-ticket` already created the Jira ticket's branch, and its worktree if you chose one. The other two options create a second branch, `agent/execute-change/<date-time>-<plan name>`, where the commit hooks do not find the Jira key right after the prefix.
+   - Where to work. Choose the current branch: `/start-ticket` already created the Jira ticket's branch, and its worktree if you chose one. The other two options create a second branch, `agent/execute-change/<run name>`, from the repository's default branch, and the commit hooks do not find the Jira key in that name.
    - Which route. Choose full. See "Full or light route" below.
 
    The run writes the OpenSpec change, reviews it, implements each task group, audits the result with `verify-implementation`, and validates the change with `openspec validate --strict`. It commits at each checkpoint. It does not push, open a pull request, deploy or archive the change.
