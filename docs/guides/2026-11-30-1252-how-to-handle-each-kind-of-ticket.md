@@ -3,7 +3,7 @@
 This guide lists the Claude Code skills to use for a Jira ticket that asks for a new feature, a bug fix or a code improvement. The skills come from the Mi9 skill catalog ([Mi9-LLC/agent-skills](https://github.com/Mi9-LLC/agent-skills)) and OpenSpec 2.2.
 
 - A skill is a set of instructions that Claude Code loads for one kind of task. Type `/<skill-name>` in Claude Code to start one.
-- Each skill in the steps below, apart from `/simplify`, ends its reply with a `Next:` line that names the next skill or step for the result it reached, so you do not need to remember the order. The steps below give the full order.
+- Each catalog skill in the steps below, apart from `/session-cleanup` and `coding-standards`, ends its reply with a `Next:` line that names the next skill or step for the result it reached, so you do not need to remember the order. `/simplify` and the repository's `openspec-*` skills have no such line. The steps below give the full order.
 - OpenSpec keeps a written record of each change in the repository, under `openspec/changes/<change-name>/`. The record has a proposal, spec changes, a design and a task list. Archiving a change merges its spec changes into `openspec/specs/`.
 
 ## Set up once per machine
@@ -55,7 +55,7 @@ A `.claude/commands/opsx/` folder means the repository's OpenSpec files are olde
 
 ## Before every Jira ticket
 
-1. Create the branch for the Jira ticket with `/start-ticket <Jira key>`, for example `/start-ticket STF-1234`. `/new-feature`, `/fix-bug`, `/verify-implementation` and the code improvement skills create no branch and no worktree: they work on the branch that is checked out when the session starts. `/execute-change` asks where to work (see step 3 of "New feature Jira ticket"). `/dead-code-removal` creates its own branch, so it does not need `/start-ticket` (see "Code improvement Jira ticket").
+1. Create the branch for the Jira ticket with `/start-ticket <Jira key>`, for example `/start-ticket STF-1234`. `/new-feature`, `/fix-bug`, `/verify-implementation`, `/trim-initial-bundle` and `/simplify` create no branch and no worktree: they work on the branch that is checked out when the session starts. `/update-dependencies` also works on that branch when its name has the Jira key. `/execute-change` asks where to work (see step 3 of "New feature Jira ticket"). `/dead-code-removal` creates its own branch, so it does not need `/start-ticket` (see "Code improvement Jira ticket").
    - It reads the Jira ticket's summary and type.
    - It takes the base branch from the repository's `CLAUDE.md`, and asks you when the file names none. In most Mi9 repositories the base branch is `develop`. It starts the new branch from `origin/<base branch>` after a `git fetch origin`.
    - It names the branch `bugfix/STF-1234-<words from the summary>` for a Jira Bug and `feature/STF-1234-<words from the summary>` for every other type, unless the repository's `CLAUDE.md` gives its own rule.
@@ -139,8 +139,8 @@ This covers refactoring, dead code, dependency updates and bundle size. None of 
 
    `/dead-code-removal` creates its own worktree and asks for the Jira key for its branch name. `/update-dependencies` works on the current branch when its name already has a Jira key, as a `/start-ticket` branch does. Otherwise, give the key as its first argument (`/update-dependencies STF-1234`) and it creates `feature/STF-1234-update-dependencies`. Without a key it creates `agent/update-dependencies/...`, and the commit hook adds no key to its commits. Run `/start-ticket` first for every task except `/dead-code-removal`.
 
-2. Write no spec changes: these tasks change no behavior. For a refactor across many files, run `/execute-change` with the light route. It creates an OpenSpec change with no spec changes (it sets `skip_specs: true` itself), task groups and a final audit.
-3. Run `/verify-implementation` and paste the Jira ticket.
+2. Write no spec changes: these tasks change no behavior. For a refactor across many files in a repository with `openspec/`, run `/execute-change` with the light route, and choose the current branch as in step 3 of "New feature Jira ticket". It creates an OpenSpec change with no spec changes (it sets `skip_specs: true` itself), task groups and a final audit.
+3. Run `/verify-implementation` and paste the Jira ticket. Skip this step after `/execute-change`, which already ran it.
 4. Push the branch and open the pull request in Bitbucket, with the Jira key in its title.
 5. Run `/pr-review <pull request URL>` and give every finding an outcome, as in step 5 of "New feature Jira ticket".
 6. Run `/pr-review-request <pull request URL>`. After the merge, remove the worktree and the branch, as in steps 6 and 8 of "New feature Jira ticket".
