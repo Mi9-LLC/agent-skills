@@ -59,13 +59,17 @@ text and what is usual in other repositories do not.
 
 ## Step 3: Base branch
 
-1. Run `git fetch origin`. It fails, or the repository has no `origin` remote: say so, with the
-   error line. Steps 5 and 7 then use local branches only.
+1. Run `git fetch origin`. It fails: say so, with the error line, and keep using the `origin/`
+   branches, which a failed fetch does not remove; say in the report that they may be out of date.
+   The repository has no `origin` remote: say so; Steps 3, 5 and 7 then use local branches in
+   place of `origin/` ones.
 2. Read the repository's root `CLAUDE.md`. If it names the base branch (the branch new work starts
-   from, or the branch pull requests target), use it and quote that line in the report.
+   from, or the branch pull requests target), use it and quote that line in the report. Some files
+   name a working branch and a production branch, for example "working branch `develop`, with
+   `master` as the base": new work starts from the working branch.
 3. Otherwise list the branches that exist among `origin/develop`, `origin/main`, `origin/master`
    and the branch `git symbolic-ref --short refs/remotes/origin/HEAD` points to (local
-   `develop`, `main`, `master` when the fetch failed). Exactly one exists: use it and say so. More
+   `develop`, `main`, `master` when there is no `origin` remote). Exactly one exists: use it and say so. More
    than one: ask, with `develop` as the recommended option when it exists. Do not default to
    `origin/HEAD`: it points to `master` or `main` in repositories that work from `develop`.
 
@@ -85,12 +89,15 @@ The name is `<prefix><KEY>-<slug>`.
    automated run such as `/execute-change` creates for itself. The user starts this ticket, so use
    the work-branch prefix (`feature/` or `bugfix/`) in this checkout and in a worktree alike, and
    do not ask which rule applies.
-2. **Slug** from the summary: lower-case it, replace every character other than `a-z` and `0-9`
+2. **Slug** from the summary: remove every Jira key in it (`<letters>-<digits>`, such as
+   `STF-900`), because the commit hook and the Jira LOC Sync app could take that key in place of
+   `<KEY>`. Then lower-case it, replace every character other than `a-z` and `0-9`
    with `-`, collapse repeated `-`, trim `-` from both ends, keep at most 5 words, then cut to at
    most 40 characters at a `-` and trim a trailing `-`. An empty slug (a summary with no ASCII
    letters or digits) gives the name `<prefix><KEY>` with no trailing `-`.
 3. Check the name with `git check-ref-format --branch '<name>'`. It fails: show the error and ask
-   for a name.
+   for a name. Also refuse a name the user typed that contains `'`: git accepts it, but every
+   command below puts the name in single quotes.
 4. **Commit hook check.** Read `.githooks/prepare-commit-msg` in the current checkout, if it exists.
    The hook comes in two versions:
    - It contains `STF-[0-9]+`: it takes the first `STF-<digits>` anywhere in the branch name and
@@ -100,30 +107,32 @@ The name is `<prefix><KEY>-<slug>`.
      branch name or right after one letters-only prefix. Its project part is letters only, so a
      key whose project part has a digit (`AB2-15`) is not found. Say so when that is the case.
 
-   The Jira LOC Sync app takes the first known Jira key in the branch name, so a key in the slug
-   from the summary does not change which ticket the work is counted for.
-
 ## Step 5: Existing branch
 
 1. Search for a branch with the same key:
    `git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin`, filtered for
-   the key followed by `-` or the end of the name, without regard to case. This also finds a branch
-   whose slug came from an older version of the summary.
+   the key at the start of the name or right after a `/`, followed by `-` or the end of the name,
+   without regard to case. This also finds a branch whose slug came from an older version of the
+   summary. A remote branch is printed as `origin/<name>`: use `<name>` without `origin/` in the
+   commands below, because `git worktree add` with `origin/<name>` creates a detached HEAD, not a
+   branch.
 2. None: continue with the new name.
 3. One or more: ask what to do. Offer, for each branch found:
    - Checked out in another worktree (`git worktree list --porcelain` shows it): enter that
      worktree with `EnterWorktree` and its `path`. Step 7's fallback applies when it is refused.
    - Checked out in this checkout: nothing to create. Go to Step 8.
-   - Local, not checked out: use it. In this checkout `git switch '<name>'`; in a worktree
-     `git -c core.longpaths=true worktree add "<absolute path>" '<name>'`.
-   - Only on `origin`: use it. The same two commands. Git then creates a local branch that tracks
+   - Local, not checked out: use it. Step 6 decides where. Then in this checkout
+     `git switch '<name>'`; in a worktree Step 7's worktree steps, with
+     `git -c core.longpaths=true worktree add "<absolute path>" '<name>'` as the command.
+   - Only on `origin`: use it, in the same way. Git then creates a local branch that tracks
      `origin/<name>`, which is correct for a branch someone already pushed.
 
    Also offer the new name from Step 4, and a name the user types.
 
 ## Step 6: Where to work
 
-Skip this step when the second argument said `branch` or `worktree`, or Step 5 already decided it.
+Skip this step when Step 5 entered a worktree or found the branch checked out here. When the
+second argument said `branch` or `worktree`, skip the question but not the dirty-tree rule below.
 
 Ask one question: a new branch in this checkout, or a new worktree. Put these facts in the
 question:
@@ -142,9 +151,8 @@ user's changes.
 
 ## Step 7: Create
 
-The start point is `origin/<base>`. When Step 3's fetch failed, ask whether to start from the
-local `<base>` instead, and state its short SHA (`git rev-parse --short '<base>'`) in the question
-and in the report.
+The start point is `origin/<base>`, or the local `<base>` when the repository has no `origin`
+remote. State its short SHA in the report.
 
 **New branch in this checkout:**
 
@@ -153,7 +161,8 @@ git switch --no-track -c '<name>' 'origin/<base>'
 ```
 
 `--no-track` keeps `<base>` from becoming the new branch's upstream. Git sets that upstream by
-default (`branch.autoSetupMerge` is `true`), and a later `git push` would then target the base
+default (`branch.autoSetupMerge` is `true`). With the base branch as upstream, `git push` is
+refused because the two names differ, and `git pull` and `git status` compare against the base
 branch.
 
 **New worktree:**
@@ -166,9 +175,10 @@ branch.
    git -c core.longpaths=true worktree add --no-track -b '<name>' "<absolute path>" 'origin/<base>'
    ```
 
-   `core.longpaths=true` matters on Windows: without it, git skips a file whose full path is
-   longer than 260 characters with `Filename too long` and still exits 0, and the worktree folder
-   is a few characters longer than the main checkout's.
+   `core.longpaths=true` matters on Windows. The worktree folder is about 20 characters longer
+   than the main checkout's, and when a tracked file's full path in it is longer than 260
+   characters, the command without it fails with `Filename too long` and exit code 128, creates no
+   folder, and leaves the new branch behind. `-c` applies to this one command only.
 
 3. Install dependencies in the new folder, with `(cd "<absolute path>" && <command>)`:
    - the install command the repository's `CLAUDE.md` names, if it names one;

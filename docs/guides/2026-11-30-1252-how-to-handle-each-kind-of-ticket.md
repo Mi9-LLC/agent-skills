@@ -60,7 +60,7 @@ A `.claude/commands/opsx/` folder means the repository's OpenSpec files are olde
    - For a worktree, it creates the folder `..\<repository folder>.worktrees\STF-1234` next to the main checkout, installs the dependencies in it, and switches the session into it.
    - It does not push, commit or change the Jira ticket. The first push of the new branch needs `git push -u origin <branch name>`.
    - A new worktree holds only the files git tracks. The skill lists the git-ignored files that the main checkout has and the worktree does not, such as `.env`. Copy the ones you need yourself.
-2. Keep the Jira key right after the prefix when you name a branch by hand. In a repository with `.githooks/prepare-commit-msg`, that hook reads the Jira key from the branch name and adds `[STF-1234]` to every commit message. The hook exists in two versions. One version takes the first `STF-<digits>` anywhere in the branch name, so it adds nothing for a key from another Jira project. The other version takes a key at the start of the branch name or right after one prefix made of letters only, such as `feature/`, and works for any Jira project. The Jira LOC Sync app, which writes the number of changed lines to the Jira ticket after a merge, takes the first known Jira key in the branch name. A branch name works with all three when it has one prefix made of letters only, then the Jira key, and no other `<letters>-<digits>` pair before the key.
+2. Keep the Jira key right after the prefix when you name a branch by hand. In a repository with `.githooks/prepare-commit-msg`, that hook reads the Jira key from the branch name and adds `[STF-1234]` to every commit message. The hook exists in two versions. One version takes the first `STF-<digits>` anywhere in the branch name, so it adds nothing for a key from another Jira project. The other version takes a key at the start of the branch name or right after one prefix made of letters only, such as `feature/`, and works for any Jira project. The Jira LOC Sync app, which writes the number of changed lines to the Jira ticket after a merge, takes the first known Jira key in the branch name. A branch name works with both hook versions and the app when it has one prefix made of letters only, then an STF key, and no other `<letters>-<digits>` pair in the name. For a key from another Jira project, type the key into each commit message in a repository with the first hook version.
 3. If you cannot use `/start-ticket`, create the branch yourself.
    - Work in the main checkout when nothing else uses it:
 
@@ -74,8 +74,8 @@ A `.claude/commands/opsx/` folder means the repository's OpenSpec files are olde
 
      ```powershell
      git fetch origin
-     git -c core.longpaths=true worktree add --no-track -b bugfix/STF-1234-short-description ..\my-repo.worktrees\STF-1234 origin/develop
-     cd ..\my-repo.worktrees\STF-1234
+     git -c core.longpaths=true worktree add --no-track -b bugfix/STF-1234-short-description "..\my-repo.worktrees\STF-1234" origin/develop
+     cd "..\my-repo.worktrees\STF-1234"
      ```
 
      A new worktree has no installed dependencies. Install them in it (for example `pnpm install`) before you run the skills, and start Claude Code in the worktree folder.
@@ -101,7 +101,7 @@ A `.claude/commands/opsx/` folder means the repository's OpenSpec files are olde
    - Stop when every finding in the latest comment has an outcome and the verdict is `approve` or `approve with changes`. Do not run another round only to look for new LOW findings in text you just wrote.
 6. Run `/pr-review-request <pull request URL>` to get the Google Chat message that asks for a review. It posts nothing. Paste the message into Chat yourself, and type the reviewer's `@` mention again there.
 7. After a teammate merges the pull request, create a new branch, archive the change with the `openspec-archive-change` skill (or `openspec archive <change-name>`), and merge the archive through its own pull request.
-8. Remove the worktree and the branch after the merge. `/session-cleanup` removes only what its own session created, and the merge usually happens in a later session. Name them in the request. In the main checkout, ask Claude to run `git -c core.longpaths=true worktree remove ..\my-repo.worktrees\STF-1234` and `git branch -d feature/STF-1234-short-description`, or run the two commands yourself. Without `core.longpaths=true`, git on Windows fails with `Filename too long` on the deep paths in a worktree's `node_modules`. Delete the `docs/reviews/` report unless the repository's `CLAUDE.md` says to keep review reports.
+8. Remove the worktree and the branch after the merge. `/session-cleanup` removes only what its own session created, and the merge usually happens in a later session. Name them in the request. In the main checkout, ask Claude to run `git -c core.longpaths=true worktree remove "..\my-repo.worktrees\STF-1234"` and `git branch -d feature/STF-1234-short-description`, or run the two commands yourself. Without `core.longpaths=true`, git on Windows fails with `Filename too long` on the deep paths in a worktree's `node_modules`. Delete the `docs/reviews/` report unless the repository's `CLAUDE.md` says to keep review reports.
 
 To start from the Jira ticket text instead of a written plan, run `/execute-change "<Jira ticket text>"`. It runs the design interview, writes the plan under `docs/up next/`, and asks you to approve the plan before it starts. Steps 4 to 8 stay the same.
 
