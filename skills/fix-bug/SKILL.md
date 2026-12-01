@@ -1,5 +1,5 @@
 ---
-name: systematic-debugging
+name: fix-bug
 description: >-
   Use this skill when debugging any failure before proposing a fix — a bug, test
   failure, flaky test, regression, build break, crash, slow/latency symptom, or
@@ -16,7 +16,7 @@ description: >-
 allowed-tools: Read, Grep, Glob, Bash, Edit, Write
 ---
 
-# Systematic debugging
+# Fix a bug
 
 Random fixes waste time and create new bugs. Quick patches mask the real issue and
 it comes back. The discipline here is the opposite of guess-and-check: find out
