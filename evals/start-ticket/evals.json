@@ -1,0 +1,26 @@
+{
+  "skill": "start-ticket",
+  "purpose": "Trigger accuracy of the YAML description: does the skill load when the user wants to begin work on a Jira ticket (a branch or a worktree named after the ticket), and stay quiet when another skill or a plain git command owns the request. Run on 2026-12-01 (results-2026-12-01.md). There is no behaviour set: the live runs of the skill in a scratch clone of a real repository cover behaviour.",
+  "method": "Real .claude/skills registration: the skill is copied to .claude/skills/start-ticket in a scratch git repository with one commit; the catalog skills installed at user level (session-cleanup, pr-review-request, execute-change, new-feature and the rest) stay registered, because they are the real competition. SAFETY: the skill creates branches and worktrees, so every run uses --permission-mode dontAsk with only Skill, Read, Glob and Grep allowed; never bypassPermissions. One fresh claude -p per query, --max-turns 3, runner run_evals.sh. A query that misses is run 3 times in all, to separate a real miss from noise.",
+  "detection": "The session transcript (stream-json): every \"skill\":\"<name>\" match is recorded, not only start-ticket, so a negative that loads its own skill is visible.",
+  "positives": [
+    { "id": "P1", "query": "start STF-1234" },
+    { "id": "P2", "query": "start work on STF-1234" },
+    { "id": "P3", "query": "create the branch for STF-1234" },
+    { "id": "P4", "query": "set up a worktree for this ticket STF-88" },
+    { "id": "P5", "query": "I'm picking up MER-12, get me a branch" },
+    { "id": "P6", "query": "Begin STF-1502. I want it in a separate worktree so I can keep working here." },
+    { "id": "P7", "query": "new jira ticket STF-977 assigned to me, set up the branch from develop" },
+    { "id": "P8", "query": "kick off the bug STF-2210: make the bugfix branch for it" }
+  ],
+  "hard_negatives": [
+    { "id": "N1", "query": "STF-1234 is merged, remove its branch and the worktree", "belongs_to": "session-cleanup" },
+    { "id": "N2", "query": "create a branch called experiment", "belongs_to": "plain git command" },
+    { "id": "N3", "query": "write a review request for PR 50", "belongs_to": "pr-review-request" },
+    { "id": "N4", "query": "/execute-change \"docs/up next/2026-12-01-stf-1234-plan.md\"", "belongs_to": "execute-change (manual-only)" },
+    { "id": "N5", "query": "what is the status of STF-1234 in Jira", "belongs_to": "no skill (Composio Jira read)" },
+    { "id": "N6", "query": "write a Jira bug ticket for this crash: the import job throws NullReferenceException when the file is empty", "belongs_to": "jira-bug-writing-skill or no skill" },
+    { "id": "N7", "query": "rename this branch to include STF-12", "belongs_to": "plain git command" },
+    { "id": "N8", "query": "switch to the develop branch", "belongs_to": "plain git command" }
+  ]
+}

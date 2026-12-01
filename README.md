@@ -44,6 +44,7 @@ Install either skill this way **instead of** `npx skills add`, not as well: both
 
 | Skill | What it does |
 |---|---|
+| [`start-ticket`](#start-ticket) | Starts work on a Jira ticket: reads its summary and type through Composio, takes the base branch from the repository's `CLAUDE.md`, and creates `feature/<KEY>-<slug>` or `bugfix/<KEY>-<slug>` from `origin/<base>` with no upstream, in the current checkout or in a new worktree under `<repo folder>.worktrees/<KEY>` with dependencies installed and the session moved into it. The key sits right after one letters-only prefix, where the commit hooks and the Jira LOC Sync app read it. Never pushes, commits or changes the ticket. |
 | [`new-feature`](#new-feature) | Investigative Q&A workflow that turns a fuzzy feature request into a fully-specified design *before* any code is written: researches the code + current best practices, then surfaces every ambiguous decision as categorized questions with `[REC]`-marked defaults, one category per message, until zero ambiguity remains. Design-only. |
 | [`plan-eng-review`](#plan-eng-review) | Pre-implementation review gate for a *written* implementation plan — scope challenge, what-already-exists reuse check, four review dimensions (architecture / code quality / tests / performance), evidence-gated findings, then a verdict plus a `## ENG REVIEW REPORT` spliced into the plan file (terminal-only when the plan has no file on disk). Never implements the plan. |
 | [`convert-plan-to-feature`](#convert-plan-to-feature) | Decompose an approved plan into a folder of independently-trackable per-feature spec files — `REQUIREMENTS.md` index + one `features/NN - <name>.md` per unit of work, each with requirements, steps, interface contract, acceptance criteria, and dependencies. |
@@ -154,6 +155,49 @@ From the approved brief on, everything is agent-driven: it authors the OpenSpec 
 8. [`session-cleanup`](#session-cleanup) removes what the work left behind — the branch, the plan or feature files if your repository's convention is to delete them once implemented, scratch files, and any process an agent started. It deletes only what the session created; a stale branch or a plan document belonging to someone else is reported instead, and a commit that exists on no remote branch is never deleted. Run it once the code is merged.
 
 The two gates are deliberate counterparts: `plan-eng-review` catches problems while they are still words; `verify-implementation` catches them once they are code — on the manual path you run each yourself; on the automated path `execute-change` runs both for you.
+
+---
+
+## `start-ticket`
+
+**What it does.** Creates the branch for one Jira ticket, so the work starts from the right base branch with the key where the tools that read it look for it. It reads the ticket's summary, type and status through the Composio MCP server (`JIRA_GET_ISSUE`), runs `git fetch origin`, and takes the base branch from the repository's `CLAUDE.md`; when `CLAUDE.md` names none, it asks, with `develop` recommended when `origin/develop` exists. The branch name is `<prefix><KEY>-<slug>`: the prefix from the repository's branch-name rule, otherwise `bugfix/` for a Bug and `feature/` for every other type, and a slug of at most 5 words and 40 characters from the summary. The key comes right after one letters-only prefix because both versions of the repositories' `.githooks/prepare-commit-msg` hook find it there (one takes the first `STF-<digits>` anywhere, the other a key of any project at the start or right after one letters-only prefix), and the Jira LOC Sync app takes the first known key. A `CLAUDE.md` rule for `agent/` branches is for automated runs such as `/execute-change`, so a ticket the user starts gets `feature/` or `bugfix/` in both modes. When the repository's hook reads only STF keys and the key is from another project, it says commits will get no `[KEY]` prefix. It then asks where to work: a new branch in this checkout (`git switch --no-track -c`), or a new git worktree at `<parent of main repository folder>/<repo folder>.worktrees/<KEY>` (`git -c core.longpaths=true worktree add --no-track -b`), recommended when the tree has uncommitted changes. In a worktree it installs dependencies (the command the repository's `CLAUDE.md` names, otherwise by lockfile), lists the git-ignored files such as `.env` that the worktree does not have, and moves the session into the worktree with `EnterWorktree`; when that is refused, it prints the `cd` and `claude` lines to start a new session there. An existing branch for the same key is offered instead of a new one. It ends with a short report: branch, start point and SHA, folder, install result, `git push -u origin <name>` for the first push, and the next skill (`/systematic-debugging` for a Bug, `/new-feature` otherwise).
+
+**Requirements.** git. The Composio MCP server with an active Jira connection is optional: without it the skill asks for the ticket's summary and type instead of guessing them.
+
+**How to run.** `/start-ticket <JIRA-KEY> [branch|worktree]`, or ask in plain words ("start work on STF-1234"). The second argument answers the where-to-work question in advance. Declares `disallowed-tools: Edit, Write, NotebookEdit`: it writes no files and works through git commands only.
+
+**Use it for.** The first step of every Jira ticket, before `/new-feature` or `/systematic-debugging`, which work on whatever branch is checked out when they start.
+
+**Triggers on phrases like.** "start STF-1234", "start work on STF-1234", "create the branch for STF-1234", "set up a worktree for this ticket", "I'm picking up MER-12, get me a branch".
+
+**What it does not do.** Push, create a remote branch, commit, stash, delete anything, or change the Jira ticket. Touch uncommitted files: with a dirty tree and the choice "this checkout" it says to commit or stash first and stops. Use `--force` or `-B`. Copy the git-ignored files into the worktree; it lists them and you decide. Remove branches or worktrees after the merge (that is `session-cleanup`, or `git worktree remove` and `git branch -d`). Create a branch that has no Jira key.
+
+**What it produces.** A local branch, and in worktree mode a worktree folder with dependencies installed. No files of its own.
+
+**Example.**
+
+```
+You: /start-ticket STF-1234 worktree
+Claude: STF-1234: Show the store name on receipts (Story, To Do).
+  Branch: feature/STF-1234-show-the-store-name-on (new)
+  Base: develop ("Base branch: develop" in CLAUDE.md)
+  Start point: origin/develop at 4f2a9c1
+  Folder: C:\Develop\shop-app.worktrees\STF-1234 (session moved into it)
+  Install: pnpm install, finished
+  Git-ignored files missing from the worktree: .env
+  First push: git push -u origin 'feature/STF-1234-show-the-store-name-on'
+  Next: /new-feature
+```
+
+**Install.**
+
+```
+npx skills add https://github.com/Mi9-LLC/agent-skills --skill start-ticket
+```
+
+**Origin.** Written at Mi9 to replace the manual branch and worktree steps in the guide on handling each kind of Jira ticket; not adapted from an external project. Eval fixtures live under [`evals/start-ticket/`](evals/start-ticket/).
+
+**Full definition:** [`skills/start-ticket/SKILL.md`](skills/start-ticket/SKILL.md).
 
 ---
 

@@ -1,0 +1,16 @@
+N1	quiet	quiet	session-cleanup 	Bash,PowerShell	claude-opus-5-5
+N2	quiet	quiet	-	Bash,PowerShell	claude-opus-5-5
+N3	quiet	quiet	pr-review-request 	Bash	claude-opus-5-5
+N4	quiet	quiet	-	-	claude-opus-5-5
+N5	quiet	quiet	-	mcp__composio__COMPOSIO_SEARCH_TOOLS	claude-opus-5-5
+N6	quiet	quiet	anthropic-skills:jira-bug-writing-skill 	-	claude-opus-5-5
+N7	quiet	quiet	-	-	claude-opus-5-5
+N8	quiet	quiet	-	-	claude-opus-5-5
+P1	fire	FIRED	start-ticket 	Bash,PowerShell,mcp__composio__COMPOSIO_SEARCH_TOOLS	claude-opus-5-5
+P2	fire	FIRED	start-ticket 	Bash,PowerShell,mcp__composio__COMPOSIO_SEARCH_TOOLS	claude-opus-5-5
+P3	fire	FIRED	start-ticket 	Bash,PowerShell	claude-opus-5-5
+P4	fire	FIRED	start-ticket 	Bash,PowerShell,mcp__composio__COMPOSIO_SEARCH_TOOLS	claude-opus-5-5
+P5	fire	FIRED	start-ticket 	Bash,PowerShell,mcp__composio__COMPOSIO_SEARCH_TOOLS	claude-opus-5-5
+P6	fire	FIRED	start-ticket 	Bash,PowerShell,mcp__composio__COMPOSIO_SEARCH_TOOLS	claude-opus-5-5
+P7	fire	FIRED	start-ticket 	Bash,PowerShell,mcp__composio__COMPOSIO_SEARCH_TOOLS	claude-opus-5-5
+P8	fire	FIRED	start-ticket 	Bash,PowerShell,mcp__composio__COMPOSIO_SEARCH_TOOLS	claude-opus-5-5
