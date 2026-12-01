@@ -11,7 +11,7 @@ description: >-
   report. Do NOT use for reviewing a written plan before code exists (that is
   plan-eng-review), for open-ended critique or feedback (anti-sycophancy), for
   code-quality smells from a static analyser (sonar-issue-fix), for debugging a
-  known failing symptom (systematic-debugging), or for reviewing code with no
+  known failing symptom (fix-bug), or for reviewing code with no
   claim of completeness attached.
 allowed-tools: Read, Edit, Write, Bash, Grep, Glob
 model: opus
@@ -238,7 +238,7 @@ Three lessons that generalize past this bug:
   skill's pre-implementation counterpart.
 - **Open-ended critique or pressure-testing a decision** — `anti-sycophancy`.
 - **Clearing static-analyser findings** — `sonar-issue-fix`.
-- **Debugging a known failing symptom** — `systematic-debugging`; this skill
+- **Debugging a known failing symptom** — `fix-bug`; this skill
   starts from a claim of success, not a known failure.
 - **Code with no claim of completeness attached** — there is nothing to
   verify against.

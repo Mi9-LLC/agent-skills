@@ -23,7 +23,7 @@ This guide lists the Claude Code skills to use for a Jira ticket that asks for a
    npx skills add https://github.com/Mi9-LLC/agent-skills --skill plan-eng-review
    npx skills add https://github.com/Mi9-LLC/agent-skills --skill convert-plan-to-feature
    npx skills add https://github.com/Mi9-LLC/agent-skills --skill verify-implementation
-   npx skills add https://github.com/Mi9-LLC/agent-skills --skill systematic-debugging
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill fix-bug
    npx skills add https://github.com/Mi9-LLC/agent-skills --skill coding-standards
    npx skills add https://github.com/Mi9-LLC/agent-skills --skill pr-review
    npx skills add https://github.com/Mi9-LLC/agent-skills --skill pr-review-request
@@ -31,6 +31,8 @@ This guide lists the Claude Code skills to use for a Jira ticket that asks for a
    ```
 
    For code improvement Jira tickets, also install the skill the task needs: `dead-code-removal`, `update-dependencies` or `trim-initial-bundle`.
+
+   `fix-bug` was named `systematic-debugging` until 2026-12-01. If you installed the old name, remove it with `npx skills remove systematic-debugging --global`.
 
 4. Install `execute-change` as a plugin. It needs hooks, and `npx skills add` does not install hooks.
 
@@ -52,7 +54,7 @@ A `.claude/commands/opsx/` folder means the repository's OpenSpec files are olde
 
 ## Before every Jira ticket
 
-1. Create the branch for the Jira ticket with `/start-ticket <Jira key>`, for example `/start-ticket STF-1234`. `/new-feature`, `/systematic-debugging`, `/verify-implementation` and the code improvement skills create no branch and no worktree: they work on the branch that is checked out when the session starts. Only `/execute-change` asks where to work (see step 3 of "New feature Jira ticket").
+1. Create the branch for the Jira ticket with `/start-ticket <Jira key>`, for example `/start-ticket STF-1234`. `/new-feature`, `/fix-bug`, `/verify-implementation` and the code improvement skills create no branch and no worktree: they work on the branch that is checked out when the session starts. Only `/execute-change` asks where to work (see step 3 of "New feature Jira ticket").
    - It reads the Jira ticket's summary and type.
    - It takes the base branch from the repository's `CLAUDE.md`, and asks you when the file names none. In most Mi9 repositories the base branch is `develop`. It starts the new branch from `origin/<base branch>` after a `git fetch origin`.
    - It names the branch `bugfix/STF-1234-<words from the summary>` for a Jira Bug and `feature/STF-1234-<words from the summary>` for every other type, unless the repository's `CLAUDE.md` gives its own rule.
@@ -107,7 +109,7 @@ To start from the Jira ticket text instead of a written plan, run `/execute-chan
 
 ## Bug fix Jira ticket
 
-1. Run `/systematic-debugging` and paste the Jira ticket. It builds a command that reproduces the bug, tests the likely causes one at a time, writes a regression test that fails because of the bug, and then fixes the cause. After three failed fixes, it stops and asks you to review the approach.
+1. Run `/fix-bug` and paste the Jira ticket. It builds a command that reproduces the bug, tests the likely causes one at a time, writes a regression test that fails because of the bug, and then fixes the cause. After three failed fixes, it stops and asks you to review the approach.
 2. Check whether a file under `openspec/specs/` describes the behavior the fix changes. If none does, the pull request and the Jira ticket are the record. If one does, record the fix as an OpenSpec change on the same branch:
    - Run the `openspec-propose` skill, paste the Jira ticket, and say that the fix is already written. It writes `proposal.md`, the spec change and `tasks.md` (and `design.md` only when the change needs one). It does not change code.
    - Mark every task in `tasks.md` as done (`- [x]`). `openspec archive` asks before it archives a change with unticked tasks, and stops unless you confirm.

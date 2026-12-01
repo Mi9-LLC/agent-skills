@@ -13,7 +13,7 @@ description: >-
   render". Do NOT trigger for backend-only, CLI, test-only, or docs-only
   changes, for running an existing e2e/test suite, for native (React Native) UI,
   when there is no runnable web frontend, or when a failure is already known and
-  needs root-cause diagnosis first (systematic-debugging).
+  needs root-cause diagnosis first (fix-bug).
 ---
 
 # Verify frontend change
@@ -173,7 +173,7 @@ you started it; leave it untouched if you reused it.
 Fixing a failure and rerunning is the normal path — once or twice. **After 3
 fix-and-rerun cycles on the same failing step, stop.** Repeated failed fixes mean
 the problem isn't where you're patching; question the approach instead of trying a
-4th (if the `systematic-debugging` skill is installed, switch to it — its root-cause
+4th (if the `fix-bug` skill is installed, switch to it — its root-cause
 discipline is exactly this situation). Report honestly: what was tried, what still
 fails, current state of the working tree.
 

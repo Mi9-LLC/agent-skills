@@ -219,7 +219,7 @@ Plain lines, only the ones that apply:
 - The commit hook warning from Step 4, if any.
 - First push: `git push -u origin '<name>'`. A branch created with `--no-track` has no upstream,
   so the first push needs `-u`.
-- Next skill: Bug gives `/systematic-debugging`, every other type gives `/new-feature`.
+- Next skill: Bug gives `/fix-bug`, every other type gives `/new-feature`.
 
 ## Never
 
