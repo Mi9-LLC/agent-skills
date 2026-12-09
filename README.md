@@ -51,6 +51,15 @@ Install either skill this way **instead of** `npx skills add`, not as well: both
 | [`execute-change`](#execute-change) | Autonomous end-to-end execution of a plan brief — or a free-text idea, which first gets a design interview (in rounds, until no decision is open; repo facts looked up, not asked; project terms sharpened against `CONTEXT.md`, ADRs offered sparingly) and a user-approved brief — in an OpenSpec-managed repo: one lead session drives author-change → review gate → apply changes → implement → audit → simplify via fresh per-step subagents, takes one of two routes chosen at preflight (the lead proposes from six signals in the brief, you confirm): the full route, or a light route (author the change without a `design.md`, then implement and audit, with no engineering review and no simplification pass) for a brief that carries its own test plan and is either engineering-reviewed or shows none of the four risk signals, pauses with a phone push only when it needs the user (a decision, or a failure it may not resolve alone), commits per checkpoint on the branch and in the run root you pick at a blocking preflight question — the current branch and checkout (recommended), the run's own branch in that checkout, or a dedicated git worktree (only the worktree leaves your main working tree untouched and lets several plans run concurrently on one repo), and stops after the local commits — never deploys, never opens a PR. Installed as a plugin it also gets a heartbeat: three hooks log every subagent start, stop, and notification to `.claude/` in the directory you started the session in, a background watcher reads that log and speaks only when it goes quiet or a subagent asks for permission, and a Windows-only process sweep kills the build and test processes a finished subagent left behind. **Manual-only** (`/execute-change`). |
 | [`anti-sycophancy`](#anti-sycophancy) | Behavioral mode for review/feedback/decision asks. Argues the opposing case first, names untested assumptions, refuses reflexive agreement. Produces no files or reports. |
 
+### Architecture
+
+| Skill | What it does |
+|---|---|
+| [`architecture-proposer`](#architecture-proposer) | Drafts an initial web architecture proposal (`docs/architecture/proposal-v1.md`) from `docs/architecture/design-brief.md` and the repository codebase: separates verified facts (with file and symbol citations) from `[ASSUMPTION]` items, weighs at least two alternatives, and specifies boundaries, contracts, failure modes, security, observability, and rollout. Never modifies source code. |
+| [`architecture-reviewer`](#architecture-reviewer) | Runs an independent, read-only architecture review of `proposal-v1.md` or `proposal-v2.md` against `design-brief.md` and the codebase. Writes `docs/architecture/review-gemini.md` with severity-rated findings (`F-01`, `F-02`, ...), codebase citations, failure scenarios, and top 3 must-change items, plus a Mode B second-pass check after reconciliation. |
+| [`architecture-reconciler`](#architecture-reconciler) | Triages findings from `docs/architecture/review-gemini.md` against `design-brief.md` and the repository without defensive bias or reflexive agreement. Writes `docs/architecture/decision-log.md` first (`ACCEPT` / `PARTIALLY ACCEPT` / `REJECT` / `NEEDS EVIDENCE`), then produces `docs/architecture/proposal-v2.md`. Never modifies source code. |
+| [`architecture-implementer`](#architecture-implementer) | Verifies that `docs/architecture/proposal-approved.md` exists and has no unresolved `decision-log.md` blockers, generates a phased checklist at `docs/architecture/implementation-plan.md`, and executes one phase at a time with tests and repository lint, typecheck, and test gates before checking off tasks. |
+
 ### Writing and checking code
 
 | Skill | What it does |
@@ -432,6 +441,161 @@ npx skills add https://github.com/Mi9-LLC/agent-skills --skill anti-sycophancy
 ```
 
 **Full definition:** [`skills/anti-sycophancy/SKILL.md`](skills/anti-sycophancy/SKILL.md).
+
+---
+
+## `architecture-proposer`
+
+**What it does.** Drafts an initial architecture proposal at `docs/architecture/proposal-v1.md` from `docs/architecture/design-brief.md` and the repository codebase. It reads the brief, inspects every referenced path, API, schema, and component in the repo, separates verified codebase facts (with exact file and interface citations) from explicit `[ASSUMPTION]` markers, evaluates at least two viable alternatives against the brief's constraints, and writes a nine-section proposal covering summary and revision context, verified facts vs. assumptions, boundaries and Mermaid diagrams, contracts and data model, alternatives and trade-offs, failure modes and idempotency, security and authorization, observability and rollout, and open questions. At the end it reminds you to commit `design-brief.md` and `proposal-v1.md` before running an independent review.
+
+**Requirements.** A repository codebase and `docs/architecture/design-brief.md`. No tokens or network.
+
+**How to run.** Auto-triggers when a design brief exists under `docs/architecture/` and you ask to draft an architecture proposal, or run `/architecture-proposer`. `allowed-tools: Read, Grep, Glob, Bash, Write`; declares `disallowed-tools: Edit, NotebookEdit` (drops those tools while active, a per-turn guard that clears on your next message).
+
+**Use it for.** Stage 1 of the four-skill `docs/architecture/` workflow when you want a structured, codebase-grounded architecture proposal ready for an independent review pass before any application code changes.
+
+**Triggers on phrases like.** "draft an architecture proposal from design-brief.md", "generate proposal-v1.md", "propose the architecture for docs/architecture/design-brief.md", "write the initial architecture proposal".
+
+**What it does not do.** Modify application source code. Guess missing requirements silently (gaps go under Open Questions & Assumptions). Run an interactive Q&A interview before a brief exists (that is [`new-feature`](#new-feature)), review an existing proposal ([`architecture-reviewer`](#architecture-reviewer)), reconcile review findings ([`architecture-reconciler`](#architecture-reconciler)), or implement code ([`architecture-implementer`](#architecture-implementer)).
+
+**What it produces.** `docs/architecture/proposal-v1.md` with nine numbered sections, codebase citations, Mermaid diagrams, and `[ASSUMPTION]` labels.
+
+**Example.**
+
+```
+You: draft proposal-v1.md from docs/architecture/design-brief.md
+Claude: Read docs/architecture/design-brief.md and inspected src/api/orders.ts,
+  prisma/schema.prisma, and src/workers/queue.ts.
+  Wrote docs/architecture/proposal-v1.md (target branch develop @ 8a41c2e):
+  9 sections, 2 alternatives compared, 3 [ASSUMPTION] items, 2 open questions.
+  Commit design-brief.md and proposal-v1.md before running the independent review.
+```
+
+**Pairs with.** [`architecture-reviewer`](#architecture-reviewer) → [`architecture-reconciler`](#architecture-reconciler) → [`architecture-implementer`](#architecture-implementer) as the four-stage `docs/architecture/` chain. For interactive requirement discovery before writing a brief, start with [`new-feature`](#new-feature).
+
+**Install.**
+
+```
+npx skills add https://github.com/Mi9-LLC/agent-skills --skill architecture-proposer
+```
+
+**Full definition:** [`skills/architecture-proposer/SKILL.md`](skills/architecture-proposer/SKILL.md).
+
+---
+
+## `architecture-reviewer`
+
+**What it does.** Runs an independent, skeptical, read-only architecture review of `docs/architecture/proposal-v1.md` (or `proposal-v2.md`) against `docs/architecture/design-brief.md` and the repository codebase. In **Mode A** (first-pass review of `proposal-v1.md`), it checks every file, interface, schema, and data path cited in the brief and proposal against the real code, evaluates ten core dimensions (requirements and non-goals, boundaries and state ownership, transactions and concurrency, API/RPC/DB/event contracts, failure handling and idempotency, security and privacy, performance and scalability, observability, deployment/migration/rollback, and testability/complexity), and writes `docs/architecture/review-gemini.md` with numbered findings (`F-01`, `F-02`, ...), unanswered questions, failure scenarios, viable alternatives, and a ranked shortlist of the top 3 must-change items. In **Mode B** (second-pass verification when `proposal-v2.md` and `decision-log.md` exist), it checks whether accepted `Critical` and `High` fixes landed accurately in `proposal-v2.md`, whether rejected or partial items carry evidence-backed rationale in `decision-log.md`, and whether revisions introduced new contradictions, marking risks `RESOLVED`, `PARTIALLY RESOLVED`, or `STILL OPEN`.
+
+**Requirements.** `docs/architecture/design-brief.md` and `docs/architecture/proposal-v1.md` (plus `review-gemini.md`, `decision-log.md`, and `proposal-v2.md` for Mode B), in the target repository.
+
+**How to run.** Auto-triggers when you ask to review `proposal-v1.md` or run second-pass verification on `proposal-v2.md`, or run `/architecture-reviewer`. `allowed-tools: Read, Grep, Glob, Bash, Write`; declares `disallowed-tools: Edit, NotebookEdit`.
+
+**Use it for.** Stage 2 (and optional post-reconciliation verification) of the `docs/architecture/` workflow, challenging an architecture proposal against the brief and real code without rewriting the proposal itself.
+
+**Triggers on phrases like.** "review proposal-v1.md against design-brief.md", "run an architecture review on docs/architecture/proposal-v1.md", "verify proposal-v2.md and decision-log.md", "write review-gemini.md".
+
+**What it does not do.** Modify application source code, `design-brief.md`, or the proposal file under review. Invent unstated requirements beyond the brief and verified repo facts. Rewrite the proposal wholesale (that is [`architecture-reconciler`](#architecture-reconciler)) or splice an `## ENG REVIEW REPORT` into a general implementation plan outside `docs/architecture/` (that is [`plan-eng-review`](#plan-eng-review)).
+
+**What it produces.** `docs/architecture/review-gemini.md` (or a versioned review file when requested), containing review metadata, structured findings (`F-01`, ...) with description, citation, consequence, severity (`Critical` / `High` / `Medium` / `Low`), classification (`Proven Defect` / `Risk` / `Assumption to Validate` / `Preference`), and recommendation, plus unanswered questions, failure scenarios, alternatives, top 3 must-change items, and (in Mode B) a `Second-Pass Verification` section.
+
+**Example.**
+
+```
+You: review docs/architecture/proposal-v1.md against design-brief.md
+Claude: Verified 9 cited files against the repository. Wrote docs/architecture/review-gemini.md:
+  F-01 [High / Proven Defect]: webhook retry handler in src/workers/queue.ts lacks
+  idempotency key enforcement despite proposal section 6 claiming deduplication.
+  F-02 [Medium / Risk]: migration adds NOT NULL column without a backfill step.
+  Top 3 must-change items listed at the end of review-gemini.md.
+```
+
+**Pairs with.** [`architecture-proposer`](#architecture-proposer) (produces `proposal-v1.md`) and [`architecture-reconciler`](#architecture-reconciler) (adjudicates `review-gemini.md` into `decision-log.md` and `proposal-v2.md`). For general implementation plans outside `docs/architecture/`, see [`plan-eng-review`](#plan-eng-review).
+
+**Install.**
+
+```
+npx skills add https://github.com/Mi9-LLC/agent-skills --skill architecture-reviewer
+```
+
+**Full definition:** [`skills/architecture-reviewer/SKILL.md`](skills/architecture-reviewer/SKILL.md).
+
+---
+
+## `architecture-reconciler`
+
+**What it does.** Evaluates every finding in `docs/architecture/review-gemini.md` against `docs/architecture/design-brief.md`, the current proposal, and the repository files without defensive bias or reflexive agreement. It writes `docs/architecture/decision-log.md` *before* touching the proposal, recording a disposition (`ACCEPT`, `PARTIALLY ACCEPT`, `REJECT`, or `NEEDS EVIDENCE`), evidence-backed rationale, concrete resulting changes, and any human sign-off flags for each finding. It then generates `docs/architecture/proposal-v2.md` with all accepted and partially accepted updates applied consistently across diagrams, contracts, failure handling, and rollout steps, keeping open questions and human decision gates at the top.
+
+**Requirements.** `docs/architecture/design-brief.md`, `docs/architecture/proposal-v1.md` (or current revision), and `docs/architecture/review-gemini.md` in the target repository.
+
+**How to run.** Auto-triggers when `review-gemini.md` exists and you ask to reconcile or adjudicate its findings into `decision-log.md` and `proposal-v2.md`, or run `/architecture-reconciler`. `allowed-tools: Read, Grep, Glob, Bash, Write`; declares `disallowed-tools: Edit, NotebookEdit`.
+
+**Use it for.** Stage 3 of the `docs/architecture/` workflow: turning review findings into an auditable decision log and a revised `proposal-v2.md` without losing non-goals or rubber-stamping every suggestion.
+
+**Triggers on phrases like.** "reconcile review-gemini.md", "triage the architecture review findings and write proposal-v2.md", "produce decision-log.md and update the architecture proposal", "adjudicate docs/architecture/review-gemini.md".
+
+**What it does not do.** Modify application source code. Reject a finding merely because it differs from `proposal-v1.md`, or accept a finding that violates stated non-goals or adds unnecessary complexity. Write `proposal-v2.md` before `decision-log.md` is recorded. Approve the proposal on your behalf (you either run [`architecture-reviewer`](#architecture-reviewer) Mode B or approve and save `docs/architecture/proposal-approved.md`).
+
+**What it produces.** `docs/architecture/decision-log.md` (point-by-point dispositions, rationale, concrete actions, and human sign-off flags) and `docs/architecture/proposal-v2.md`.
+
+**Example.**
+
+```
+You: reconcile docs/architecture/review-gemini.md into proposal-v2.md
+Claude: Verified reviewer citations against design-brief.md and repository files.
+  Wrote docs/architecture/decision-log.md: 3 ACCEPT, 1 PARTIALLY ACCEPT, 1 REJECT,
+  1 NEEDS EVIDENCE (flagged for human sign-off).
+  Wrote docs/architecture/proposal-v2.md with idempotency key table and 2-step migration.
+  Next: run a Mode B check with architecture-reviewer, or approve as proposal-approved.md.
+```
+
+**Pairs with.** [`architecture-reviewer`](#architecture-reviewer) (writes `review-gemini.md` before this step and can run Mode B verification after it) and [`architecture-implementer`](#architecture-implementer) (implements `proposal-approved.md` once signed off).
+
+**Install.**
+
+```
+npx skills add https://github.com/Mi9-LLC/agent-skills --skill architecture-reconciler
+```
+
+**Full definition:** [`skills/architecture-reconciler/SKILL.md`](skills/architecture-reconciler/SKILL.md).
+
+---
+
+## `architecture-implementer`
+
+**What it does.** Converts `docs/architecture/proposal-approved.md` into a phased, dependency-ordered implementation checklist at `docs/architecture/implementation-plan.md` and executes the phases with automated verification gates. Step 1 is a pre-flight approval gate: if `docs/architecture/proposal-approved.md` does not exist, the skill stops and asks you to confirm approval rather than building from an unapproved draft, and it checks `docs/architecture/decision-log.md` for unresolved `NEEDS EVIDENCE` or pending human sign-off items before writing code. Step 2 writes `docs/architecture/implementation-plan.md` with task checkboxes, exact file paths, unit/integration/E2E tests, CLI verification gate commands discovered from `package.json` or repo config, and rollback/feature-flag guardrails. Step 3 executes one phase at a time (unless you explicitly ask for uninterrupted execution), writing tests alongside code, running typecheck, lint, and relevant test gates at the end of each phase, fixing regressions before marking `[x]`, and pausing for confirmation if an obstacle requires deviating from `proposal-approved.md`.
+
+**Requirements.** `docs/architecture/proposal-approved.md` (and `docs/architecture/decision-log.md` if present) in a repository with runnable lint, typecheck, or test commands.
+
+**How to run.** Auto-triggers when `proposal-approved.md` is ready and you ask to generate `implementation-plan.md` and implement it, or run `/architecture-implementer`. `allowed-tools: Read, Grep, Glob, Bash, Edit, Write, AskUserQuestion`.
+
+**Use it for.** Stage 4 of the `docs/architecture/` workflow: moving from a human-approved architecture proposal to phased, test-gated code changes without silent design drift.
+
+**Triggers on phrases like.** "implement proposal-approved.md", "run architecture-implementer on docs/architecture/proposal-approved.md", "generate implementation-plan.md from the approved architecture proposal and start phase 1".
+
+**What it does not do.** Implement `proposal-v1.md` or `proposal-v2.md` without `proposal-approved.md` in place. Skip unresolved `NEEDS EVIDENCE` or human sign-off items in `decision-log.md`. Check off `[x]` tasks while lint, typecheck, or tests are failing, or silently deviate from `proposal-approved.md` when hitting an implementation obstacle. Decompose a general plan into per-feature spec files without implementing code (that is [`convert-plan-to-feature`](#convert-plan-to-feature)) or run an OpenSpec pipeline ([`execute-change`](#execute-change)).
+
+**What it produces.** `docs/architecture/implementation-plan.md` with phased `[ ]` / `[x]` tasks, plus the phase-by-phase source code and test changes verified against the repository's CLI gates.
+
+**Example.**
+
+```
+You: implement docs/architecture/proposal-approved.md
+Claude: Verified proposal-approved.md exists and decision-log.md has 0 open sign-off items.
+  Wrote docs/architecture/implementation-plan.md (5 phases, gates: pnpm typecheck, pnpm lint, pnpm test).
+  Completed Phase 1 (Schema & Contracts): updated prisma/schema.prisma and 2 contract tests;
+  typecheck, lint, and tests green; marked Phase 1 checkboxes [x]. Ready for Phase 2?
+```
+
+**Pairs with.** [`architecture-reconciler`](#architecture-reconciler) (produces the revised proposal you approve as `proposal-approved.md`) and [`verify-implementation`](#verify-implementation) / [`verify-frontend-change`](#verify-frontend-change) for post-implementation verification.
+
+**Install.**
+
+```
+npx skills add https://github.com/Mi9-LLC/agent-skills --skill architecture-implementer
+```
+
+**Full definition:** [`skills/architecture-implementer/SKILL.md`](skills/architecture-implementer/SKILL.md).
 
 ---
 
