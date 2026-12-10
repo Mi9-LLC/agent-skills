@@ -22,7 +22,7 @@ The cycle for one feature:
 2. Run `design-author` and commit the proposal.
 3. Run `design-review` (round 1) against that commit, then commit the review file.
 4. Run `design-reconcile` and commit the decision log and the revised proposal. If it stops for your decision or for evidence, run it again with your answers.
-5. Run `design-review` again (round 2) on the revised proposal, then commit the review file.
+5. Run `design-review` again (round 2) on the revised proposal, then commit the review file. If its verdict is not `ACCEPT`, run `design-reconcile` once more and commit: it answers the round 2 findings in the decision log, writes the next proposal version, sets the state to `reconciling` and leaves the remaining items to you. No third review round runs.
 6. A person decides the open items, saves the accepted version as `proposal-approved.md`, and sets `state: approved` in `status.yaml`.
 7. Run `impl-author` on a branch, with one model as the only writer.
 8. Run `impl-review` on the branch before merging, then commit the review file.
@@ -122,7 +122,7 @@ The reply gives the proposal path, the author's own top three risks, and the que
 
 `design-review` is the independent, skeptical review by the second model. It writes one file, `review-vN.<model>.md`, with numbered findings (`R1-01`, `R1-02`, …) and a final `VERDICT:` line. It does not edit the proposal or any code.
 
-Run it with the reviewing model, which must not be the author: Gemini in Antigravity in these examples. The proposal version number is the round number.
+Run it with the reviewing model, which must not be the author: Gemini in Antigravity in these examples. The proposal version number is the round number, also when an earlier version was never reviewed (the version `design-reconcile` writes after round 2 gets no review). The reviewer's previous review is then its own highest-numbered earlier review file.
 
 **Round 1**
 
@@ -148,7 +148,7 @@ What differs between rounds:
 |  | Round 1 | Round 2 and later |
 | --- | --- | --- |
 | May read | brief, proposal, `AGENTS.md`, source code | the same, plus `decision-log.md` and its own previous review |
-| Must not read | decision log, any earlier review, `status.yaml` | other models' reviews |
+| Must not read | decision log, any earlier review, `status.yaml` | other models' reviews, `status.yaml` |
 | Extra output | none | a table saying whether each earlier finding is resolved |
 | Preference findings | allowed | not allowed |
 
@@ -192,7 +192,7 @@ decision": use the staging table. Record them in decision-log.md and update prop
 Defaults built into the skill:
 
 - Preference findings below High severity are rejected and listed under "Deferred preferences" so you can override them.
-- A Critical finding is never rejected silently; it goes under "Needs human decision".
+- A Critical finding that is rejected or only partly accepted goes under "Needs human decision".
 - Two findings that conflict with each other go to you as a trade-off.
 
 The skill stops and waits for a person when any item needs a decision or evidence, or when two rounds have passed without an `ACCEPT` verdict. In both cases it sets the state to `reconciling`.
@@ -283,8 +283,8 @@ Both review skills end with one of three verdicts on the last line, so a script 
 | Verdict | Design review | Implementation review |
 | --- | --- | --- |
 | `BLOCK` | A Critical finding, or a requirement the design cannot meet | A Critical finding, a High design gap, or failing checks |
-| `REVISE` | A High finding, or several Medium ones that change the design | A High finding, an untested acceptance criterion, or an unapproved deviation |
-| `ACCEPT` | Only Medium and Low findings remain, and none changes the design | No `BLOCK` or `REVISE` condition holds, and only Medium and Low findings remain |
+| `REVISE` | A High finding, or Medium findings that change the design's shape, alone or together | A High finding, an untested acceptance criterion, or an unapproved deviation |
+| `ACCEPT` | No `BLOCK` or `REVISE` condition holds, and only Medium and Low findings remain | No `BLOCK` or `REVISE` condition holds, and only Medium and Low findings remain |
 
 Both reviews use the same four severity levels. Each skill defines them for what it reviews.
 
@@ -328,7 +328,7 @@ The prompts work best when they give facts and scope and leave judgement to the 
 - **Do not show the round 1 reviewer the decision log or earlier reviews.** It becomes biased toward agreeing. In round 2, give it the decision log on purpose.
 - **Give both models the same brief and the same proposal version.** Otherwise their differences come from unequal context.
 - **One writer during implementation.** Do not split a feature's code between the two models. To have Gemini implement, swap the roles for the whole feature.
-- **Stop after two review rounds.** If the verdict is still not `ACCEPT`, a person decides the remaining items.
+- **Stop after two review rounds.** If the verdict is still not `ACCEPT`, run `design-reconcile` once more so the round 2 findings get their answers in the decision log; a person then decides the remaining items.
 - **Treat unsupported findings as hypotheses.** A finding without a section or `file:line` reference needs checking before anyone acts on it.
 
 Common mistakes:

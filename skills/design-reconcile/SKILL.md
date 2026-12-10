@@ -63,7 +63,7 @@ is a run that records a person's answers; see "When a person has answered".
 | ID | Sev | Type | Disposition | Rationale | Change |
 |----|-----|------|-------------|-----------|--------|
 | R<N>-01 | High | risk | ACCEPT | <one or two sentences, with evidence> | §5.2 rewritten: … |
-| R<N>-02 | Med | preference | REJECT (preference) | Meets brief goal G3 as written | – |
+| R<N>-02 | Medium | preference | REJECT (preference) | Meets brief goal G3 as written | – |
 
 ### Needs human decision
 <Numbered. Each with the options and the trade-off. Empty section if none.>
@@ -104,7 +104,10 @@ rationale.
 
 Use this when `status.yaml` says `reconciling` and the invocation gives decisions or evidence
 for items listed under "Needs human decision" or "Needs evidence". The round already has its
-`proposal-v<N+1>.md`, so no new review file is needed.
+`proposal-v<N+1>.md`, so no new review file is needed. In this section and in "Finish", `N` is
+the round being answered: its reviews are `review-v<N>.*.md`, the highest-numbered proposal is
+`proposal-v<N+1>.md`, and `proposal_version` and `rounds` in `status.yaml` keep the values that
+round wrote.
 
 1. Append to that round in `decision-log.md`, below its three lists. Do not rewrite the round's
    table or lists.
@@ -122,7 +125,8 @@ for items listed under "Needs human decision" or "Needs evidence". The round alr
 
 ## Finish
 
-1. Update `status.yaml`: `proposal_version: <N+1>`, `rounds: <N>`, and `state`:
+1. Update `status.yaml`: `proposal_version: <N+1>`, `rounds: <N>` (the round number, which is
+   the reviewed proposal version, not a count of reviews), and `state`:
    - `reconciling` if an item under "Needs human decision" or "Needs evidence" is still open,
      or if step 3 below applies. No further review runs until a person settles the items.
    - `in-review` otherwise: every finding is settled and a second-pass review should run.

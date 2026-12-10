@@ -43,7 +43,9 @@ decisions recorded there; if the code exposes a flaw in one, raise it as a `desi
 - You may run read-only commands: type-check, lint, the test suite. Report results. Do not run
   migrations, deployments, or anything that touches a real environment.
 - Every finding cites `path:line`. Open the file to confirm the line; do not cite from memory
-  of the diff.
+  of the diff. A `missing` finding cites the place where the item belongs (the function or file
+  that lacks it), or, when no such place exists, the line of `proposal-approved.md` that
+  requires it.
 - Review the diff, not the whole codebase. Pre-existing problems go under "Out of scope
   observations", at most five, and do not affect the verdict.
 
@@ -146,3 +148,6 @@ three values. Scripts parse it.
 
 Reply with the review file path, the verdict, and the count of findings by severity. Do not
 paste the review into the chat.
+
+When the review goes to stdout, the review is the whole reply. Print nothing before it and
+nothing after the `VERDICT:` line; the summary above is for the file case only.

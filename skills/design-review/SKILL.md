@@ -24,7 +24,9 @@ found none.
 ## Inputs
 
 - Feature slug: given in the invocation. If absent, ask for it. Folder: `docs/design/<feature>/`.
-- `brief.md` and the highest-numbered `proposal-vN.md`. `N` is the review round.
+- `brief.md` and the highest-numbered `proposal-vN.md`. `N` is the review round, also when an
+  earlier proposal version was never reviewed: the round number is the proposal version, not a
+  count of reviews.
 - `AGENTS.md` at the repo root, and any source file the proposal cites.
 - Reviewed commit: use the SHA given in the invocation; otherwise run `git rev-parse --short HEAD`.
 
@@ -32,8 +34,10 @@ found none.
 
 - **Round 1 (N = 1):** `brief.md`, `proposal-v1.md`, `AGENTS.md`, and source code. Nothing else
   in `docs/design/`. Do not open `decision-log.md`, other review files, or `status.yaml`.
-- **Round 2+ (N > 1):** additionally `decision-log.md` and your own previous
-  `review-v(N-1).<model>.md`. Still do not read other models' reviews.
+- **Round 2+ (N > 1):** additionally `decision-log.md` and your own previous review: your
+  highest-numbered earlier `review-vM.<model>.md`. That is `review-v(N-1).<model>.md` unless a
+  proposal version was never reviewed. If you have no earlier review, say so in the Summary.
+  Still do not read other models' reviews.
 
 ## Hard rules
 
@@ -130,16 +134,16 @@ Order findings by severity, then by proposal section.
 ### Verdict
 
 - **BLOCK** – at least one Critical finding, or the design cannot meet a stated requirement.
-- **REVISE** – no Critical findings, but at least one High, or several Medium findings that
-  together change the design.
-- **ACCEPT** – only Medium/Low findings remain and none changes the design's shape.
+- **REVISE** – no Critical findings, but at least one High, or Medium findings that change the
+  design's shape, one alone or several together.
+- **ACCEPT** – no BLOCK or REVISE condition holds, and only Medium/Low findings remain.
 
 The `VERDICT:` line must be the last line of the file, on its own, with exactly one of the
 three values. Scripts parse it.
 
 ## Round 2+ additions
 
-Before new findings, add a section:
+Before new findings, add a section (leave it out when you have no earlier review):
 
 ```markdown
 ## Resolution of previous findings
