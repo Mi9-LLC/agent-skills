@@ -37,8 +37,9 @@ each acceptance criterion with a test.
 - On a later run: `implementation-plan.md` and the newest `impl-review-<short-sha>.<model>.md`,
   if they exist. The newest review is the one the invocation names; otherwise, of the review
   files in the folder, the one whose `<short-sha>` comes latest in `git log` of the branch (the
-  file names give no order). If the invocation names none and none of them is on the branch
-  (after a rebase or an amend), list the review files and ask which one to use. Do not pick one.
+  file names give no order). If the invocation names none and the `<short-sha>` of any review
+  file is not on the branch (for example after a rebase or an amend), list the review files and
+  ask which one to use. Do not pick one.
 
 ## Hard rules
 
@@ -101,8 +102,8 @@ every one is covered.>
 
 ## After an implementation review
 
-When an `impl-review-<short-sha>.<model>.md` exists for the branch, work through the findings
-of the newest one (see "Inputs") by type:
+When the feature folder has an `impl-review-<short-sha>.<model>.md` file, work through the
+findings of the newest one (see "Inputs") by type:
 
 - `bug`, `missing`, `test-gap`: fix them.
 - `deviation`: ask the user. Either you change the code back to the design, or they update

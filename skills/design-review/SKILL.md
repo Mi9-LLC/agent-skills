@@ -7,12 +7,12 @@ description: >-
   review-vN.<model>.md, with numbered findings (severity, type, evidence,
   smallest fix) and a last line VERDICT with BLOCK, REVISE or ACCEPT. Edits
   nothing else. Round 1 reads no decision log and no earlier review; from round
-  2 it checks each finding of its own earlier review, when it has one. Use when a proposal-vN.md exists and the user
-  asks to review the design or the proposal, such as "/design-review
-  bulk-price-import", "review the design for <feature>" or "round 2 review of
-  proposal-v2". Do NOT use to review an implementation plan outside docs/design/
-  (plan-eng-review), code or a branch (impl-review), or a pull request
-  (pr-review).
+  2 it checks each finding of its own earlier review, when it has one. Use when
+  a proposal-vN.md exists and the user asks to review the design or the
+  proposal, such as "/design-review bulk-price-import", "review the design for
+  <feature>" or "round 2 review of proposal-v2". Do NOT use to review an
+  implementation plan outside docs/design/ (plan-eng-review), code or a branch
+  (impl-review), or a pull request (pr-review).
 ---
 # Design review
 
@@ -134,8 +134,8 @@ Order findings by severity, then by proposal section.
 ### Verdict
 
 - **BLOCK** – at least one Critical finding, or the design cannot meet a stated requirement.
-- **REVISE** – no BLOCK condition holds, and the review has either a High finding or Medium
-  findings that change the design's shape (one alone or several together).
+- **REVISE** – no BLOCK condition holds, and the review has at least one of: a High finding,
+  Medium findings that change the design's shape (one alone or several together).
 - **ACCEPT** – no BLOCK or REVISE condition holds, and only Medium/Low findings remain.
 
 The `VERDICT:` line must be the last line of the file, on its own, with exactly one of the
@@ -154,7 +154,8 @@ Before new findings, add a section (leave it out when you have no earlier review
 
 - For each REJECT and each PARTIAL in the decision log, say whether the rationale holds. If it
   does, drop the finding. If it does not, re-raise it once with the specific flaw in the
-  rationale.
+  rationale. This check reads the decision log, so do it also when you have no earlier review:
+  a rationale that does not hold then becomes a new `R<N>-nn` finding that names the log entry.
 - Check whether the revisions introduced new problems; report those as `R<N>-nn` findings.
 - Do not raise new `preference` findings in round 2 or later.
 

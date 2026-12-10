@@ -22,7 +22,7 @@ The cycle for one feature:
 2. Run `design-author` and commit the proposal.
 3. Run `design-review` (round 1) against that commit, then commit the review file.
 4. Run `design-reconcile` and commit the decision log and the revised proposal. If it stops for your decision or for evidence, run it again with your answers.
-5. Run `design-review` again (round 2) on the revised proposal, then commit the review file. If its verdict is not `ACCEPT`, run `design-reconcile` once more and commit: it answers the round 2 findings in the decision log, writes the next proposal version, sets the state to `reconciling` and leaves the remaining items to you. No third review round runs.
+5. Run `design-review` again (round 2) on the revised proposal, then commit the review file. If its verdict is not `ACCEPT`, run `design-reconcile` once more and commit: it answers the round 2 findings in the decision log, writes the next proposal version, sets the state to `reconciling` and leaves the remaining items to you. No third review round runs. If its verdict is `ACCEPT`, go to step 6 without another `design-reconcile` run: that run would set the state to `in-review`, which calls for a third review.
 6. A person decides the open items, saves the accepted version as `proposal-approved.md`, and sets `state: approved` in `status.yaml`.
 7. Run `impl-author` on a branch, with one model as the only writer.
 8. Run `impl-review` on the branch before merging, then commit the review file.
@@ -282,8 +282,8 @@ Both review skills end with one of three verdicts on the last line, so a script 
 
 | Verdict | Design review | Implementation review |
 | --- | --- | --- |
-| `BLOCK` | A Critical finding, or a requirement the design cannot meet | A Critical finding, a High design gap, or failing checks |
-| `REVISE` | No `BLOCK` condition holds, and the review has either a High finding or Medium findings that change the design's shape, alone or together | No `BLOCK` condition holds, and the review has at least one of: a High finding, an untested acceptance criterion, an unapproved deviation |
+| `BLOCK` | A Critical finding, or a requirement the design cannot meet | A Critical finding, a High design gap, or failing type-check or tests |
+| `REVISE` | No `BLOCK` condition holds, and the review has at least one of: a High finding, Medium findings that change the design's shape (alone or together) | No `BLOCK` condition holds, and the review has at least one of: a High finding, an untested acceptance criterion, an unapproved deviation |
 | `ACCEPT` | No `BLOCK` or `REVISE` condition holds, and only Medium and Low findings remain | No `BLOCK` or `REVISE` condition holds, and only Medium and Low findings remain |
 
 Both reviews use the same four severity levels. Each skill defines them for what it reviews.

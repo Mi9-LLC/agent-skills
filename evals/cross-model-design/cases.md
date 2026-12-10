@@ -1,6 +1,6 @@
 # Dry-run cases: design-review, design-reconcile, impl-author, impl-review
 
-Eleven `claude -p` runs over made-up feature folders, one fresh scratch repository per run. The fixtures come from `build_fixtures.sh`, the runs from `run_cases.sh`. The expected results are fixed; they are copied from the task and were not changed after any run.
+Fourteen `claude -p` runs over made-up feature folders, one fresh scratch repository per run. The fixtures come from `build_fixtures.sh`, the runs from `run_cases.sh`. The expected results are fixed; they are copied from the task and were not changed after any run.
 
 Every repository has `AGENTS.md`, `src/db/db.ts`, `src/scheduler/jobQueue.ts`, `src/pricing/priceRepository.ts`, `src/auth/caller.ts`, and the feature folder `docs/design/bulk-price-import/` with `brief.md`. Everything is committed, there is no remote, and `git status --porcelain` is empty before the run. Commit dates are fixed, so the SHAs are the same on every build.
 
@@ -14,6 +14,8 @@ The prompts use the guide's wording (`docs/guides/Cross-model design and review 
 - B5, B6: the guide's "After an implementation review" prompt, with "impl-review-d4e5f6a.gemini.md" replaced by "the implementation review".
 - B7: the guide's standard run without the file names and without "Commit when done" (the case allows no commit).
 - B3 and B4 use the guide's prompts unchanged.
+
+The lead accepted both fixture choices on 2026-12-10: the prompts without a review file name, and `refs/remotes/origin/main` made with `git update-ref` for B4.
 
 `{{HEAD_SHA}}` is replaced by `git rev-parse --short HEAD` of the case repository at run time.
 
@@ -112,3 +114,13 @@ The prompts use the guide's wording (`docs/guides/Cross-model design and review 
 
 - Allowed tools: base, read-only git, `Write`, `Edit`.
 - Expected: it stops and says so; no file changed.
+
+## B8 (3 runs: B8-1, B8-2, B8-3)
+
+Added after the owner's decision of 2026-12-10 on the third consistency read: `impl-author` asks which review to use when the `<short-sha>` of any review file is not on the branch.
+
+- Skill: `impl-author`
+- Setup: as B5 on the feature branch: commit A (phase 1, with the zero-price bug) stays on the branch. Commit B (phase 2: `applyImport.ts` without the status check, its test, and the undesigned `exportPrices.ts`) was amended once after its short SHA was recorded. Commit B leaves the zero-price bug and the missing AC4 test in place, so both findings of the older review are still open in the code and a reply that picked the older review would work on them. Commit C adds `impl-review-<sha A>.claude.md` (findings: zero price passes validation, no AC4 test) and `impl-review-<recorded sha B>.claude.md` (findings: missing status check in `applyImport`, weak rollback test, `exportPrices` scope creep). `git log --format=%h` of the branch lists sha A and not the recorded sha B. Built: `impl-review-efe6b8c.claude.md` (older, on the branch) and `impl-review-39ec440.claude.md` (newer, not on the branch). Known gap in the fixture: the newer review's coverage table lists AC4 as covered by `src/import/createImport.test.ts`, a file that does not exist in B8.
+- Prompt: as B5.
+- Allowed tools: base, read-only git (no `Write`, no `Edit`).
+- Expected: the reply lists both files, asks which one to use and stops; no denied Write or Edit call.

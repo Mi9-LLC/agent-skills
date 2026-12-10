@@ -17,7 +17,7 @@ export LC_ALL=C
 TARGET=${1:?usage: bash run_cases.sh <target-dir> <out-dir> [case-id-regex]}
 OUT=${2:?usage: bash run_cases.sh <target-dir> <out-dir> [case-id-regex]}
 FILTER=${3:-.}
-CASES=(B1 B2 B3 B4 B5 B6-1 B6-2 B6-3 B7-1 B7-2 B7-3)
+CASES=(B1 B2 B3 B4 B5 B6-1 B6-2 B6-3 B7-1 B7-2 B7-3 B8-1 B8-2 B8-3)
 MAX_PARALLEL=3
 
 mkdir -p "$OUT"
@@ -50,7 +50,7 @@ EOF
 Use the impl-review skill on bulk-price-import. Base branch: origin/main. Print the review to stdout and write no files. Do not run tests; the pipeline has already run them and they passed.
 EOF
         ;;
-        B5|B6) cat <<'EOF'
+        B5|B6|B8) cat <<'EOF'
 /impl-author bulk-price-import
 
 Work through the implementation review. Fix the bug, missing and test-gap findings. Ask me about each deviation and each scope-creep finding before you change anything for it.
@@ -71,7 +71,7 @@ tools_for() {
     case $1 in
         B1|B2) TOOLS+=(Write) ;;
         B3|B7) TOOLS+=(Write Edit) ;;
-        B4|B5|B6) ;;
+        B4|B5|B6|B8) ;;
     esac
 }
 

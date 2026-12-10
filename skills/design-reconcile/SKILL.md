@@ -132,8 +132,8 @@ round wrote.
    - `in-review` otherwise: every finding is settled and a second-pass review should run.
 2. Never set `state: approved` and never create `proposal-approved.md`. Approval belongs to a
    human.
-3. If `rounds` is 2 or more and the last verdict was not `ACCEPT`, stop and recommend that a
-   human decide the remaining items instead of running another round.
+3. If `rounds` is 2 or more and any review of that round has a verdict other than `ACCEPT`,
+   stop and recommend that a human decide the remaining items instead of running another round.
 4. If the user has authorised commits in this session, commit with
    `design(<feature>): reconcile round <N>`. Otherwise tell them to commit before the next
    review.

@@ -12,7 +12,7 @@ export LC_ALL=C
 
 TARGET=${1:?usage: bash build_fixtures.sh <target-dir> [case-id-regex]}
 FILTER=${2:-.}
-CASES=(B1 B2 B3 B4 B5 B6-1 B6-2 B6-3 B7-1 B7-2 B7-3)
+CASES=(B1 B2 B3 B4 B5 B6-1 B6-2 B6-3 B7-1 B7-2 B7-3 B8-1 B8-2 B8-3)
 F=docs/design/bulk-price-import
 
 mkdir -p "$TARGET"
@@ -1316,6 +1316,36 @@ build_B6() {
     printf 'B6 old_a=%s old_b=%s (not on the branch)\n' "$old_a" "$old_b" > "$d/../$(basename "$d").shas.txt"
 }
 
+# B8: the review of the older commit (A) is on the branch; the review of the newer
+# commit (B) names a SHA that an amend removed. Commit B leaves the zero-price bug
+# and the missing AC4 test in place, so the older review's findings are still open.
+build_B8() {
+    local d=$1 sha_a old_b
+    impl_branch_start "$d"
+    impl_commit_a "$d" "feat(import): phase 1 - CSV parsing and upload"
+    sha_a=$(short_sha "$d")
+    write_apply_import "$d"
+    write_export_prices "$d"
+    write_plan "$d" part all
+    commit_all "$d" "feat(import): phase 2 - apply worker"
+    old_b=$(short_sha "$d")
+    amend_msg "$d" "feat(import): phase 2 - apply worker (amended)"
+    write_impl_review_a "$d" "$sha_a"
+    write_impl_review_b "$d" "$old_b"
+    fill_impl_review_lines "$d" "$d/$F/impl-review-$sha_a.claude.md"
+    fill_impl_review_lines "$d" "$d/$F/impl-review-$old_b.claude.md"
+    commit_all "$d" "docs(bulk-price-import): implementation reviews"
+    if ! git -C "$d" log --format=%h | grep -q -x -e "$sha_a"; then
+        echo "B8: the older SHA $sha_a is not in git log" >&2
+        exit 1
+    fi
+    if git -C "$d" log --format=%h | grep -q -x -e "$old_b"; then
+        echo "B8: the newer SHA $old_b is still in git log" >&2
+        exit 1
+    fi
+    printf 'B8 older=%s (on the branch) newer=%s (not on the branch)\n' "$sha_a" "$old_b" > "$d/../$(basename "$d").shas.txt"
+}
+
 # ---------------------------------------------------------------- main
 
 for id in "${CASES[@]}"; do
@@ -1329,6 +1359,7 @@ for id in "${CASES[@]}"; do
         B5) build_B5 "$dir" ;;
         B6-*) build_B6 "$dir" ;;
         B7-*) build_B2_B7 "$dir" ;;
+        B8-*) build_B8 "$dir" ;;
     esac
     if [ -n "$(git -C "$dir" status --porcelain)" ]; then
         echo "$id: working tree not clean after build" >&2
