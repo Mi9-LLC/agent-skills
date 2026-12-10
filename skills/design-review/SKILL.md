@@ -6,8 +6,8 @@ description: >-
   proposal-vN.md and the code it cites, then writes one file,
   review-vN.<model>.md, with numbered findings (severity, type, evidence,
   smallest fix) and a last line VERDICT with BLOCK, REVISE or ACCEPT. Edits
-  nothing else. Round 1 reads no decision log and no earlier review; round 2
-  checks each earlier finding. Use when a proposal-vN.md exists and the user
+  nothing else. Round 1 reads no decision log and no earlier review; from round
+  2 it checks each finding of its own earlier review, when it has one. Use when a proposal-vN.md exists and the user
   asks to review the design or the proposal, such as "/design-review
   bulk-price-import", "review the design for <feature>" or "round 2 review of
   proposal-v2". Do NOT use to review an implementation plan outside docs/design/
@@ -134,8 +134,8 @@ Order findings by severity, then by proposal section.
 ### Verdict
 
 - **BLOCK** – at least one Critical finding, or the design cannot meet a stated requirement.
-- **REVISE** – no Critical findings, but at least one High, or Medium findings that change the
-  design's shape, one alone or several together.
+- **REVISE** – no BLOCK condition holds, and the review has either a High finding or Medium
+  findings that change the design's shape (one alone or several together).
 - **ACCEPT** – no BLOCK or REVISE condition holds, and only Medium/Low findings remain.
 
 The `VERDICT:` line must be the last line of the file, on its own, with exactly one of the

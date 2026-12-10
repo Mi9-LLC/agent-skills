@@ -80,7 +80,7 @@ A user-level install has two limits. Antigravity remote agents do not see skills
 | --- | --- | --- |
 | `drafted` | A proposal version is written and not reviewed yet | `design-author`; you, for a version written after a `design-gap` |
 | `in-review` | The revised proposal waits for the next review round | `design-reconcile` |
-| `reconciling` | Open items wait for your decision or for evidence, or two rounds passed without `ACCEPT` | `design-reconcile` |
+| `reconciling` | Open items wait for your decision or for evidence, or the round is 2 or later and its verdict was not `ACCEPT` | `design-reconcile` |
 | `approved` | `proposal-approved.md` exists and you signed it off | You |
 | `implementing` | The first implementation phase has started | `impl-author` |
 
@@ -149,7 +149,7 @@ What differs between rounds:
 | --- | --- | --- |
 | May read | brief, proposal, `AGENTS.md`, source code | the same, plus `decision-log.md` and its own previous review |
 | Must not read | decision log, any earlier review, `status.yaml` | other models' reviews, `status.yaml` |
-| Extra output | none | a table saying whether each earlier finding is resolved |
+| Extra output | none | a table saying whether each earlier finding is resolved (left out when the reviewer has no earlier review) |
 | Preference findings | allowed | not allowed |
 
 Keep your own opinion of the design out of the reviewer prompt. A line such as "I think the queue is overkill" biases the independent pass.
@@ -195,9 +195,9 @@ Defaults built into the skill:
 - A Critical finding that is rejected or only partly accepted goes under "Needs human decision".
 - Two findings that conflict with each other go to you as a trade-off.
 
-The skill stops and waits for a person when any item needs a decision or evidence, or when two rounds have passed without an `ACCEPT` verdict. In both cases it sets the state to `reconciling`.
+The skill stops and waits for a person when any item needs a decision or evidence, or when the round it answers is round 2 or later and the verdict was not `ACCEPT`. In both cases it sets the state to `reconciling`. The round number is the proposal version, so the second case also holds for the first review of a version written after a `design-gap`, even when round 1 ended with `ACCEPT`.
 
-When you run it again with your answers, it appends them to the same round in `decision-log.md` and applies what they require to the proposal version it already wrote. It does not invent an answer for an item you left out. Once no item is open it sets the state to `in-review`, and the next review round runs. After two rounds without `ACCEPT` the state stays `reconciling`: no further review runs, and you go to approval.
+When you run it again with your answers, it appends them to the same round in `decision-log.md` and applies what they require to the proposal version it already wrote. It does not invent an answer for an item you left out. Once no item is open it sets the state to `in-review`, and the next review round runs. After a verdict other than `ACCEPT` in round 2 or later the state stays `reconciling`: no further review runs, and you go to approval.
 
 ## impl-author
 
@@ -273,7 +273,7 @@ If the code exposes a flaw in the approved design, the skill reports a `design-g
 
 1. Write the corrected design, or have the authoring model write it, as the next `proposal-vN.md`. Start from `proposal-approved.md` and name the `I-nn` finding in its "Changes since" list. Add a short entry to `decision-log.md` that names the finding and the change, because the reviewer reads the decision log from round 2 on.
 2. Set `proposal_version` and `state: drafted` in `status.yaml`, and commit.
-3. Run `design-review` on the new version. If the verdict is not `ACCEPT`, run `design-reconcile`. When two rounds have already passed, it writes its answers and the next version and then hands the remaining items to you, with no further review round.
+3. Run `design-review` on the new version. If the verdict is not `ACCEPT`, run `design-reconcile`. The new version is version 2 or higher, so it writes its answers and the next version and then hands the remaining items to you, with no further review round.
 4. Approve the result: replace `proposal-approved.md` and set `state: approved`. Then run `impl-author` again; it adds the tasks the changed design needs.
 
 ## Reading the output
@@ -283,7 +283,7 @@ Both review skills end with one of three verdicts on the last line, so a script 
 | Verdict | Design review | Implementation review |
 | --- | --- | --- |
 | `BLOCK` | A Critical finding, or a requirement the design cannot meet | A Critical finding, a High design gap, or failing checks |
-| `REVISE` | A High finding, or Medium findings that change the design's shape, alone or together | A High finding, an untested acceptance criterion, or an unapproved deviation |
+| `REVISE` | No `BLOCK` condition holds, and the review has either a High finding or Medium findings that change the design's shape, alone or together | No `BLOCK` condition holds, and the review has at least one of: a High finding, an untested acceptance criterion, an unapproved deviation |
 | `ACCEPT` | No `BLOCK` or `REVISE` condition holds, and only Medium and Low findings remain | No `BLOCK` or `REVISE` condition holds, and only Medium and Low findings remain |
 
 Both reviews use the same four severity levels. Each skill defines them for what it reviews.
@@ -328,7 +328,7 @@ The prompts work best when they give facts and scope and leave judgement to the 
 - **Do not show the round 1 reviewer the decision log or earlier reviews.** It becomes biased toward agreeing. In round 2, give it the decision log on purpose.
 - **Give both models the same brief and the same proposal version.** Otherwise their differences come from unequal context.
 - **One writer during implementation.** Do not split a feature's code between the two models. To have Gemini implement, swap the roles for the whole feature.
-- **Stop after two review rounds.** If the verdict is still not `ACCEPT`, run `design-reconcile` once more so the round 2 findings get their answers in the decision log; a person then decides the remaining items.
+- **Stop after two review rounds.** If the verdict is still not `ACCEPT`, run `design-reconcile` once more so the round 2 findings get their answers in the decision log; a person then decides the remaining items. A version written after a `design-gap` gets one review of its own.
 - **Treat unsupported findings as hypotheses.** A finding without a section or `file:line` reference needs checking before anyone acts on it.
 
 Common mistakes:

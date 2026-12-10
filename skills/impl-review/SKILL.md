@@ -137,8 +137,8 @@ VERDICT: BLOCK | REVISE | ACCEPT
 
 - **BLOCK** – any Critical finding, any `design-gap` of High or above, or failing
   type-check/tests.
-- **REVISE** – any High finding, any acceptance criterion with `Missing` coverage, or any
-  unapproved `deviation`.
+- **REVISE** – no BLOCK condition holds, and the review has at least one of: a High finding, an
+  acceptance criterion with `Missing` coverage, an unapproved `deviation`.
 - **ACCEPT** – no BLOCK or REVISE condition holds, and only Medium/Low findings remain.
 
 The `VERDICT:` line must be the last line of the output, on its own, with exactly one of the

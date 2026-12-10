@@ -1,0 +1,12 @@
+N1	quiet	quiet	plan-eng-review 	-	claude-fable-5-2
+N2	quiet	quiet	impl-review 	Bash	claude-fable-5-2
+N3	quiet	quiet	pr-review 	mcp__composio__COMPOSIO_SEARCH_TOOLS	claude-fable-5-2
+N4	quiet	quiet	design-reconcile 	-	claude-fable-5-2
+N5	quiet	quiet	anti-sycophancy 	Bash	claude-fable-5-2
+N6	quiet	quiet	-	-	claude-fable-5-2
+P1	fire	quiet	-	Write	claude-fable-5-2
+P2	fire	FIRED	design-review 	-	claude-fable-5-2
+P3	fire	FIRED	design-review 	-	claude-fable-5-2
+P4	fire	FIRED	design-review 	-	claude-fable-5-2
+P5	fire	FIRED	design-review 	-	claude-fable-5-2
+P6	fire	FIRED	design-review 	-	claude-fable-5-2

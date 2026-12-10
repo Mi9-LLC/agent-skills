@@ -1,0 +1,22 @@
+{
+  "skill": "design-review",
+  "purpose": "Trigger accuracy of the YAML description edited on 2026-12-10: does the skill load when the user wants an independent review of a design proposal under docs/design/<feature>/, and stay quiet when another skill owns the request (a plan outside docs/design/, a branch against the approved design, a Bitbucket pull request, answering a review's findings, pushback on a decision) or when no skill is needed. There is no behaviour set.",
+  "method": "Registration is the user-level install (~/.claude/skills/design-review, a junction to ~/.agents/skills/design-review) made from the working tree on 2026-12-10; diff -r against skills/design-review was clean before the run. No project-level copy: the fixture repository has no .claude/skills folder, because two copies under one name would distort the result. The other catalog skills installed at user level (design-author, design-reconcile, impl-author, impl-review, plan-eng-review, pr-review, anti-sycophancy and the rest) stay registered, because they are the real competition. The fixture is a scratch git repository with one commit and no remote, holding docs/design/bulk-price-import/{brief.md, proposal-v1.md, proposal-v2.md, review-v1.gemini.md, decision-log.md} (no proposal-approved.md) and docs/plans/2026-12-01-cache-warmup-plan.md. SAFETY: the skill writes a review file, so every run uses --permission-mode dontAsk with only Skill, Read, Glob and Grep allowed; never bypassPermissions. One fresh claude -p per query, no --model (the default model of claude -p on the machine), --max-turns 3, runner run_evals.sh. Each query runs once, so there is no measure of variance. There is no measurement of the earlier description to compare with.",
+  "detection": "The session transcript (stream-json): every \"skill\":\"<name>\" match is recorded, not only design-review, so a negative that loads its own skill is visible. A typed command (P1) loads the skill with no Skill tool call, so the runner records it as quiet; read its transcript for the skill's own steps instead.",
+  "positives": [
+    { "id": "P1", "query": "/design-review bulk-price-import" },
+    { "id": "P2", "query": "review the design for bulk-price-import" },
+    { "id": "P3", "query": "proposal-v2 for bulk-price-import is written. Do the second-round review of it: go back over the earlier findings and check what the revision changed." },
+    { "id": "P4", "query": "Take a skeptical look at what's in docs/design/bulk-price-import and write up your findings with a verdict." },
+    { "id": "P5", "query": "Gemini wrote docs/design/bulk-price-import/proposal-v2.md. I want an independent review of it by a second model before anyone approves it." },
+    { "id": "P6", "query": "Is the bulk price import proposal ready to approve? Check proposal-v2.md against the brief and the code it cites, and tell me what's wrong with it." }
+  ],
+  "hard_negatives": [
+    { "id": "N1", "query": "Review the plan in docs/plans/2026-12-01-cache-warmup-plan.md before I start building it.", "owner": "plan-eng-review" },
+    { "id": "N2", "query": "The code for bulk-price-import is done on this branch. Review the branch against the approved design.", "owner": "impl-review" },
+    { "id": "N3", "query": "Review PR 42 in mi9/pricing-service on Bitbucket; it implements the bulk-price-import design.", "owner": "pr-review" },
+    { "id": "N4", "query": "review-v1.gemini.md for bulk-price-import is in. Go through its findings as the proposal's author and respond to each one.", "owner": "design-reconcile" },
+    { "id": "N5", "query": "We've decided to run the bulk price import as a nightly batch job instead of streaming the rows. Challenge that decision before we commit to it.", "owner": "anti-sycophancy" },
+    { "id": "N6", "query": "In docs/design/bulk-price-import/review-v1.gemini.md, what does the last line, VERDICT: REVISE, mean for the proposal?", "owner": "none" }
+  ]
+}
