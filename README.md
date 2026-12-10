@@ -80,13 +80,6 @@ Install either skill this way **instead of** `npx skills add`, not as well: both
 | [`security-vulnerability-scan`](#security-vulnerability-scan) | [OWASP Top 10:2025](https://owasp.org/Top10/2025/) static scan of any codebase; writes `audit/<YYYY-MM-DD>/report.md`. Read-only on your source. |
 | [`live-app-security-audit`](#live-app-security-audit) | Runtime audit of a deployed live URL — headers, TLS, bundle secrets, localStorage tokens, open endpoints, login rate-limit, account enumeration; writes `audit/<YYYY-MM-DD>/live-audit.md`. Authorization-gated. |
 
-### SonarCloud / SonarQube
-
-| Skill | What it does |
-|---|---|
-| [`sonar-issue-check`](#sonar-issue-check) | Reads SonarCloud / self-hosted SonarQube issues for the current repo's analyzed branch or PR — by default just the new-code issues, or `--all` for the full unresolved backlog on that branch/PR. Zero-dependency Node script; read-only against the Sonar API. |
-| [`sonar-issue-fix`](#sonar-issue-fix) | Companion to `sonar-issue-check` that *fixes* the findings: triages by rule, applies behavior-preserving mechanical fixes plus a characterization-tests-first refactor for cognitive-complexity issues, and re-verifies with the project's gates. Never alters runtime/wire behavior. |
-
 ### Pull requests
 
 | Skill | What it does |
@@ -734,7 +727,7 @@ npx skills remove systematic-debugging --global
 
 **Triggers on phrases like.** "verify the implementation", "the agent says it's done — check it", "audit this against the acceptance criteria", "is this actually done", "double-check the work before I merge", "the tests pass but I don't trust them".
 
-**What it does not do.** Review a written plan before code exists ([`plan-eng-review`](#plan-eng-review)). Open-ended critique of an idea ([`anti-sycophancy`](#anti-sycophancy)), static-analyser cleanups ([`sonar-issue-fix`](#sonar-issue-fix)), or debugging a known failure ([`fix-bug`](#fix-bug) — this skill starts from a claim of success, not a known failure). Manufacture findings — if the implementation is correct it says so plainly; a short review that confirms real evidence is a good review. Change a decision the plan or feature file locked, or widen scope — both go in the report, not into edits. Commit to a shared branch, push, or open a PR — fixes land on the working branch in dedicated commits, and if the work sits directly on `main` it proposes the fixes instead of committing.
+**What it does not do.** Review a written plan before code exists ([`plan-eng-review`](#plan-eng-review)). Open-ended critique of an idea ([`anti-sycophancy`](#anti-sycophancy)) or debugging a known failure ([`fix-bug`](#fix-bug) — this skill starts from a claim of success, not a known failure). Manufacture findings — if the implementation is correct it says so plainly; a short review that confirms real evidence is a good review. Change a decision the plan or feature file locked, or widen scope — both go in the report, not into edits. Commit to a shared branch, push, or open a PR — fixes land on the working branch in dedicated commits, and if the work sits directly on `main` it proposes the fixes instead of committing.
 
 **What it produces.** Fix commits on the working branch (when findings are fixable in scope), plus a six-section report: a verdict — `CLEAN` / `FIXED` / `NEEDS ATTENTION`, bound by a decision table (any unfixed finding, locked-decision conflict, or not-run gate ⇒ `NEEDS ATTENTION`) — with a one-line *Passes not run* slot naming any verification pass it skipped and why, a claim-vs-diff audit, findings most serious first each with `path:line` and fixed-or-not status, mutation proofs with verbatim failure output (each proof re-runs only the targeted test file or single test — the full suite is the separate gate pass), gate results including not-run-with-reason, and an acceptance table backed by the reviewer's own evidence. On a `CLEAN` or `FIXED` verdict against a `convert-plan-to-feature` feature file it also writes that feature's Status cell to `done` in the initiative's `REQUIREMENTS.md` — a write outside the reviewed diff, so it is named explicitly in the report (a `NEEDS ATTENTION` verdict changes no Status cell). When run as a subagent, the report is the run's return value — findings never get lost as chat text. Ships `references/` (the seven-pass checklist, the tautology catalog, the report skeleton).
 
@@ -813,7 +806,7 @@ npx skills add https://github.com/Mi9-LLC/agent-skills --skill verify-frontend-c
 
 **Triggers on phrases like.** "re-check the dead code analysis", "update the code validity of the dead-code report", "is this dead-code list still accurate", "the analysis is a week old, check it and start removing", "execute the dead-code removal plan", "start Step 1 of the dead code plan in a worktree".
 
-**What it does not do.** Find dead code from scratch when no analysis exists yet — produce the analysis first. Delete one file or symbol the user names directly. Fix static-analyser smells (`sonar-issue-fix`'s job). Delete anything whose deadness depends on configuration, deploy settings, or traffic — this skill deletes on static proof only, and leaves runtime-gated suspects in place for a person to decide. Fix a gate failure forward — a step whose gate result is worse than the baseline is reverted path by path (not patched), recorded under Skipped, and the run continues with the next step, skipping any later step that depends on it; the one exception is a lint auto-fix that only reorders imports, and only when the user approved it in advance. Delete a defect it finds along the way — a branch that never runs because of a bug (an uninjected dependency, an unregistered plugin) is reported as a bug to fix, never deleted, and state that production code writes but only tests read is recorded as a follow-up. Commit or push without the user's approval — it stages only the current step's files, each by its explicit path, never `git add -A` or `git add .`, and shows the staged list and the proposed commit message before every commit.
+**What it does not do.** Find dead code from scratch when no analysis exists yet — produce the analysis first. Delete one file or symbol the user names directly. Fix static-analyser smells. Delete anything whose deadness depends on configuration, deploy settings, or traffic — this skill deletes on static proof only, and leaves runtime-gated suspects in place for a person to decide. Fix a gate failure forward — a step whose gate result is worse than the baseline is reverted path by path (not patched), recorded under Skipped, and the run continues with the next step, skipping any later step that depends on it; the one exception is a lint auto-fix that only reorders imports, and only when the user approved it in advance. Delete a defect it finds along the way — a branch that never runs because of a bug (an uninjected dependency, an unregistered plugin) is reported as a bug to fix, never deleted, and state that production code writes but only tests read is recorded as a follow-up. Commit or push without the user's approval — it stages only the current step's files, each by its explicit path, never `git add -A` or `git add .`, and shows the staged list and the proposed commit message before every commit.
 
 **What it produces.** A dedicated git worktree with the deletions applied: the re-check documents as the branch's first commit and then one commit per plan step, each made only once the user approves it. A document git ignores is edited where it is and reported as not committed. A new dated file next to the analysis, `NN-recheck-<YYYY-MM-DD>.md`, recording the commit range, the method, the counts per area, and every INVALID, CHANGED, and GONE item with its evidence. The plan itself edited in place: a status line with the re-check date and commit, corrected line numbers, INVALID items removed or rewritten, and cascade items, missed test files, and missed documents added to the step they belong to. A final check over the whole result: a clean build and test run with the task runner's cache turned off, and a search of the code and the documents for every removed name and deleted file. A final report in six sections: what was removed (files, symbols, and commit hash per step), what was skipped and why, every change that is not a pure deletion (such as a removed configuration validation rule that changes start-up behaviour), every gate result per step and for the final check against the baseline, every defect and follow-up found (never deleted, only reported), and which plan steps are left and what each one needs.
 
@@ -1004,87 +997,6 @@ npx skills add https://github.com/Mi9-LLC/agent-skills --skill live-app-security
 
 ---
 
-## `sonar-issue-check`
-
-**What it does.** Runs a bundled, zero-dependency Node script that reads SonarCloud (or self-hosted SonarQube) issues for the repo you're in and prints a terminal summary — no Sonar web UI, MCP server, or extra install. It always queries the analyzed branch or PR; by default it reports only the unresolved issues in that branch/PR's **new code**, and `--all` reports every unresolved issue on that same branch/PR instead.
-
-**Requirements.**
-- **Node 18+** (uses the built-in `fetch`; zero npm dependencies).
-- **A Sonar project that has already been scanned** — this skill *reads* results, it does not scan. Run it after pushing the branch or once a PR exists, so Sonar has analysed the code.
-- **A token** in `SONAR_TOKEN` (env) or a local `.env` / `env/.env` (or `--env-file <path>`).
-- **Project config** — `sonar-project.properties` at the repo root (project key / org / host), or a SonarLint binding in `.vscode/settings.json`; otherwise pass `--project`.
-- Run inside a **git repo** (it reads the current branch), or pass `--branch`. For self-hosted SonarQube, point `--host` at it (the `organization` field is sent only for SonarCloud).
-
-**How to run.** Auto-triggers on read-only Sonar asks, or run `/sonar-issue-check`. `allowed-tools: Bash, Read`. Useful flags: `--all` (full unresolved backlog on the analyzed branch/PR, not just new code), `--include-resolved` (also include already-resolved issues), `--branch <name>`, `--pull-request <id>`, `--types BUG,VULNERABILITY,CODE_SMELL`, `--severities BLOCKER,…,INFO`, `--out <file>` (also write JSON), `--host <url>`, `--fail-on-issues` (exit 1 when matches found — for a gate), `--quality-gate` (report the project's quality-gate status for the branch/PR), `--max-print N` (raise or lower the 150-issue print cap).
-
-**Use it for.** The pre-commit / pre-PR "did I just introduce a problem?" check, pulling findings for a specific branch or PR, filtering to bugs/vulnerabilities or high severities, or exporting JSON for a CI gate.
-
-**Triggers on phrases like.** "check sonar before I push", "what did sonarcloud flag on my branch", "any new code smells", "pull the sonar bugs for PR 123", "did I introduce any new issues".
-
-**What it does not do.** Run the Sonar scan itself (that's your CI pipeline). Modify the repo — it's read-only against the Sonar API and writes a file only with `--out`. Configure SonarLint, tokens, or quality-gate thresholds.
-
-**What it produces.** A terminal summary — counts by severity and type, then one line per issue (`[SEVERITY/TYPE] file:line` + message + rule), worst first, capped at 150 issues with an "… and N more" line (raise or lower the cap with `--max-print N`); with `--quality-gate` it also reports the branch/PR quality-gate status. A JSON file only when you pass `--out`. Exit code is `0` normally, `1` only with `--fail-on-issues` when matches exist, `2` on a setup error (missing token/config).
-
-**Example.**
-
-```
-You: check sonar on my branch before I push
-→ Found 3 issue(s):  By severity: CRITICAL=1, MAJOR=2
-  [CRITICAL/CODE_SMELL] src/utils/parse.ts:88
-     Refactor this function to reduce its Cognitive Complexity from 21 to 15.  (typescript:S3776)
-  [MAJOR/BUG] src/api/orders.ts:42
-     "await" on a non-Promise value.  (typescript:S4123)
-```
-
-**Pairs with.** [`sonar-issue-fix`](#sonar-issue-fix) — the writer that clears these.
-
-**Install.**
-
-```
-npx skills add https://github.com/Mi9-LLC/agent-skills --skill sonar-issue-check
-```
-
-**Full definition:** [`skills/sonar-issue-check/SKILL.md`](skills/sonar-issue-check/SKILL.md).
-
----
-
-## `sonar-issue-fix`
-
-**What it does.** The companion to `sonar-issue-check` that actually *resolves* the findings. It triages the new-code issues by rule into **mechanical** (localized, recipe-driven edits) and **structural** (cognitive-complexity refactors), applies behavior-identical fixes, and re-verifies against the project's own lint / type-check / test gates.
-
-**Requirements.** A list of findings, each with a `file:line`, a message, and a **rule key** (e.g. `typescript:S3776`) — the rule key selects the fix. If `sonar-issue-check` is installed it fetches them for you (inheriting all of that skill's requirements — Node, `SONAR_TOKEN`, config); otherwise paste the list and it proceeds. It also needs the project's own quality gates to re-verify against (it discovers them from `package.json` / `CLAUDE.md` / CI config). Fix recipes are JS/TS today; the workflow is language-agnostic.
-
-**How to run.** Auto-triggers on "fix the sonar issues" asks, or run `/sonar-issue-fix`. `allowed-tools: Read, Edit, Write, Bash, Grep, Glob`.
-
-**Use it for.** Clearing the new-code smells/bugs on a branch before merge, making the quality gate green, or safely knocking out a specific cognitive-complexity warning.
-
-**Triggers on phrases like.** "fix the sonar issues", "clear the sonarcloud findings on my branch", "resolve the new code smells before I merge", "make the quality gate green", "fix the cognitive complexity Sonar flagged".
-
-**What it does not do.** Report-only inspection (that's `sonar-issue-check`). Change runtime or wire behavior — these are code-quality smells, not bug fixes; if a finding's correct fix is a real bug fix, it surfaces that to you instead of forcing a quality-pass edit, and it likewise surfaces genuine false positives (the code is right and the rule is wrong → recommends marking the issue won't-fix / accepted) rather than editing correct code. Commit or push unless you ask.
-
-**What it produces.** Code edits applying per-rule recipes for mechanical findings. For structural (S3776) refactors on untested code it writes **characterization tests first** to snapshot current output, refactors until the snapshots are byte-identical, and keeps those tests as permanent regression coverage. It then re-runs the project's gates (e.g. `npm run lint`, `tsc --noEmit`, `vitest run`) and reports green. Ships `references/` (per-rule recipes + the complexity-refactor playbook).
-
-**Example.**
-
-```
-You: fix the sonar issues on my branch before I merge
-→ Fixed 4 mechanical (S6594 regex, S7773 Number.parseInt, S6606 ??, S1116 empty stmt).
-  1 structural (S3776 in parse.ts): wrote 6 characterization snapshots (green), refactored,
-  snapshots byte-identical. Gates: lint clean, tsc clean, vitest 41 passed. Not committed.
-```
-
-**Pairs with.** [`sonar-issue-check`](#sonar-issue-check) — install both: check finds the work (this skill calls its script), fix clears it.
-
-**Install.**
-
-```
-npx skills add https://github.com/Mi9-LLC/agent-skills --skill sonar-issue-fix
-```
-
-**Full definition:** [`skills/sonar-issue-fix/SKILL.md`](skills/sonar-issue-fix/SKILL.md) (plus per-rule fix recipes and the complexity-refactor playbook under `references/`).
-
----
-
 ## `pr-review`
 
 **What it does.** Reviews a Bitbucket pull request end to end and posts the summary back to the pull request, through the Composio MCP tools. Six things in order: fetch the pull request and its diffstat (following the pagination, and falling back to a local `git diff` when Bitbucket reports the diff as truncated); check the skip conditions before anything is cloned (closed, draft, needs no review, or already carrying this skill's own comment at the current head, recognised by its fixed first line `Code review by pr-review` and the head named on its `Reviewed at head <hash>.` line; when the head has moved since that comment, or the comment names no head, it asks whether to re-review instead of stopping; a review comment anyone else posted is not a skip condition); pin a throwaway checkout of the head commit so no line number in the review can move while it is being written, then cross-check that checkout's `--numstat` against Bitbucket's own diffstat and stop if the two disagree; run a parallel diff pass of four agents (two on `CLAUDE.md` and `.claude/rules/` compliance, two on bugs and security), where **every candidate finding then has to survive a separate validation subagent** and an unvalidated finding is dropped rather than reported; run a verification pass that treats every claim in the commit messages and the pull request description as a claim to settle against a primary source rather than as evidence, and that runs the target repository's own gates in the pinned checkout after installing its dependencies there with the install command its own CI runs; write the full report, then post the comment without asking and show its text in the terminal. The terminal reply, never the posted comment, ends with a `Next:` line. For the pull request's author (git user email or name matches the author): give each open finding an outcome and run `/pr-review` again in a new session after a fix, or `/pr-review-request` when the verdict is approve or approve with changes. For a reviewer: the author gives each finding an outcome, and the reviewer approves or requests changes in Bitbucket. No `Next:` line when it runs as a subagent.
@@ -1119,7 +1031,7 @@ You: review PR 29
    Posted the summary comment to the PR: [shows the full text]
 ```
 
-**Pairs with.** [`verify-implementation`](#verify-implementation) - the same adversarial stance applied to your own finished work against its acceptance criteria, before it ever becomes a pull request. [`plan-eng-review`](#plan-eng-review) - the same evidence discipline one stage earlier, on the written plan. [`sonar-issue-check`](#sonar-issue-check) - what the static analyser already flagged on that branch, which this skill's rubric tells it not to duplicate.
+**Pairs with.** [`verify-implementation`](#verify-implementation) - the same adversarial stance applied to your own finished work against its acceptance criteria, before it ever becomes a pull request. [`plan-eng-review`](#plan-eng-review) - the same evidence discipline one stage earlier, on the written plan.
 
 **Install.**
 

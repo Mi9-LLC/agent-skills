@@ -14,7 +14,7 @@ description: >-
   (new-feature), decomposing an approved plan into feature specs
   (convert-plan-to-feature), devil's-advocate pushback on a decision or idea
   that is not a written implementation plan (anti-sycophancy), or reviewing
-  written code/diffs (code review / sonar-issue-check).
+  written code/diffs (code review).
 allowed-tools: Read, Grep, Glob, Bash, Write, Agent, AskUserQuestion, WebSearch, WebFetch
 disallowed-tools: Edit, NotebookEdit
 ---
@@ -324,8 +324,8 @@ says so. Nothing runs automatically, and no other AI system is involved.
   `new-feature`'s job; this skill needs a written plan to review.
 - **An approved plan needs splitting** into trackable per-feature specs —
   `convert-plan-to-feature`.
-- **Reviewing written code or diffs** — that is code review /
-  `sonar-issue-check`; this skill reviews plans, before code exists.
+- **Reviewing written code or diffs** — that is code review; this
+  skill reviews plans, before code exists.
 - **Pressure-testing a decision or idea that isn't a written plan** —
   `anti-sycophancy`. It pairs well with this skill (the same skepticism, as
   a stance), but it does not replace the structured gate.

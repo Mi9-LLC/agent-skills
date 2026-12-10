@@ -10,7 +10,7 @@ description: >-
   criteria, a plan, a ticket, a PR description, or a subagent's own completion
   report. Do NOT use for reviewing a written plan before code exists (that is
   plan-eng-review), for open-ended critique or feedback (anti-sycophancy), for
-  code-quality smells from a static analyser (sonar-issue-fix), for debugging a
+  code-quality smells from a static analyser, for debugging a
   known failing symptom (fix-bug), or for reviewing code with no
   claim of completeness attached.
 allowed-tools: Read, Edit, Write, Bash, Grep, Glob
@@ -248,7 +248,6 @@ Three lessons that generalize past this bug:
 - **Reviewing a written plan before code exists** — `plan-eng-review`, this
   skill's pre-implementation counterpart.
 - **Open-ended critique or pressure-testing a decision** — `anti-sycophancy`.
-- **Clearing static-analyser findings** — `sonar-issue-fix`.
 - **Debugging a known failing symptom** — `fix-bug`; this skill
   starts from a claim of success, not a known failure.
 - **Code with no claim of completeness attached** — there is nothing to
