@@ -1,5 +1,7 @@
 # How To Handle Each Kind Of Jira Ticket With Claude Code
 
+Nov 30, 2026 12:52
+
 This guide lists the Claude Code skills to use for a Jira ticket that asks for a new feature, a bug fix or a code improvement. The skills come from the Mi9 skill catalog ([Mi9-LLC/agent-skills](https://github.com/Mi9-LLC/agent-skills)) and OpenSpec 2.2.
 
 - A skill is a set of instructions that Claude Code loads for one kind of task. Type `/<skill-name>` in Claude Code to start one.
