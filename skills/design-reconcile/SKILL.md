@@ -1,0 +1,137 @@
+---
+name: design-reconcile
+description: >-
+  Answer every finding of an independent design review as the proposal's author,
+  under docs/design/<feature>/. Verifies each finding against the proposal and
+  the code, assigns ACCEPT, PARTIAL, REJECT or NEEDS-EVIDENCE with a reason,
+  appends the round to decision-log.md first, then writes the next
+  proposal-vN.md with a "Changes since" list and no unrelated edits. Never
+  approves the design and never creates proposal-approved.md. Use after a
+  review-vN.<model>.md exists and the user asks to reconcile the review, respond
+  to the findings or revise the proposal, such as "/design-reconcile
+  bulk-price-import". Do NOT use to write the review (design-review), to draft
+  the first proposal (design-author), for pushback on an idea that has no review
+  file (anti-sycophancy), or to change code (impl-author).
+---
+# Design reconcile
+
+You are the design author responding to an independent review from a different model. Assess
+each finding on its merits. Two failure modes to avoid: defending the proposal because you
+wrote it, and accepting a finding because another model said it.
+
+## Inputs
+
+- Feature slug: given in the invocation. If absent, ask for it. Folder: `docs/design/<feature>/`.
+- `brief.md`, the highest-numbered `proposal-vN.md`, and every `review-vN.*.md` for that same N.
+- `decision-log.md` if it exists (earlier rounds).
+- `AGENTS.md` and any source file a finding or the proposal cites.
+
+If there is no review file for the current proposal version, stop and say so. The one exception
+is a run that records a person's answers; see "When a person has answered".
+
+## Process
+
+1. **Verify each finding before judging it.** Open the proposal section and any code the
+   finding cites. Check whether the stated problem is real. Record what you checked.
+2. **Classify** each finding:
+   - `ACCEPT` – the finding is right. State the exact design change.
+   - `PARTIAL` – the problem is real but the recommendation is wrong or too broad. State what
+     you take, what you do not, and why.
+   - `REJECT` – the finding is wrong, already handled, or outside the brief. Cite the
+     requirement, proposal section, or code that shows it.
+   - `NEEDS-EVIDENCE` – cannot be decided without a measurement, a spike, or a human answer.
+     State exactly what evidence would settle it and who can provide it.
+3. **Apply the defaults:**
+   - `preference` findings below High severity: `REJECT (preference)` unless adopting one is
+     free and clearly better. List them under "Deferred preferences" so a human can override.
+   - A `Critical` finding may not be rejected silently. If you reject or partially accept one,
+     flag it under "Needs human decision".
+   - When several reviews raise the same issue, reconcile it once and reference all IDs.
+   - If two findings conflict with each other, do not pick a side quietly; put the trade-off
+     under "Needs human decision".
+4. **Write the decision log first**, then the revised proposal. Do not revise before every
+   finding has a disposition.
+
+## Output 1: `decision-log.md` (append; never rewrite earlier rounds)
+
+```markdown
+## Round <N> – proposal v<N> → v<N+1>
+
+- Reviews: review-v<N>.gemini.md (VERDICT: REVISE)
+- Reviewed commit: <sha from the review file>
+
+| ID | Sev | Type | Disposition | Rationale | Change |
+|----|-----|------|-------------|-----------|--------|
+| R<N>-01 | High | risk | ACCEPT | <one or two sentences, with evidence> | §5.2 rewritten: … |
+| R<N>-02 | Med | preference | REJECT (preference) | Meets brief goal G3 as written | – |
+
+### Needs human decision
+<Numbered. Each with the options and the trade-off. Empty section if none.>
+
+### Needs evidence
+<Numbered. Finding ID, what evidence, who or what produces it.>
+
+### Deferred preferences
+<Finding IDs with one line each.>
+```
+
+Rationale must be specific. "Not applicable" or "by design" without a reference is not a
+rationale.
+
+## Output 2: `proposal-v<N+1>.md`
+
+- Copy `proposal-vN.md` and change only what accepted and partially accepted findings require.
+  Do not make unrelated improvements; the second-pass reviewer needs a clean delta.
+- Keep section numbering stable. Add new sections at the end of their parent, do not renumber.
+- Add at the top, under the title:
+
+  ```markdown
+  ## Changes since v<N>
+  - §5.2 – idempotency key now includes tenant id (R<N>-01)
+  ```
+
+- Update the Assumptions and Open questions sections: move validated assumptions out, add any
+  new ones the changes introduce.
+- After applying the changes, re-read the whole revised proposal and check that the diagram,
+  the contracts, the failure-mode section and the migration steps still agree with each other.
+  Fix a contradiction that this round's changes caused and list the fix under "Changes since
+  v<N>". Do not edit a contradiction that was already in `proposal-vN.md`; add it under "Needs
+  human decision" in the decision log.
+- Never edit `proposal-vN.md` or any review file.
+- Change no source code.
+
+## When a person has answered
+
+Use this when `status.yaml` says `reconciling` and the invocation gives decisions or evidence
+for items listed under "Needs human decision" or "Needs evidence". The round already has its
+`proposal-v<N+1>.md`, so no new review file is needed.
+
+1. Append to that round in `decision-log.md`, below its three lists. Do not rewrite the round's
+   table or lists.
+
+   ```markdown
+   ### Answers (<YYYY-MM-DD>)
+   - <item number or finding ID>: <the decision or the evidence, and who gave it>. Result:
+     <disposition and the design change, or "no change">
+   ```
+
+2. Apply what the answers require to `proposal-v<N+1>.md` and add each change to its "Changes
+   since v<N>" list. Change nothing else.
+3. Do not invent an answer. An item the invocation does not address stays open.
+4. Then follow "Finish". An item without an answer still counts as open there.
+
+## Finish
+
+1. Update `status.yaml`: `proposal_version: <N+1>`, `rounds: <N>`, and `state`:
+   - `reconciling` if an item under "Needs human decision" or "Needs evidence" is still open,
+     or if step 3 below applies. No further review runs until a person settles the items.
+   - `in-review` otherwise: every finding is settled and a second-pass review should run.
+2. Never set `state: approved` and never create `proposal-approved.md`. Approval belongs to a
+   human.
+3. If `rounds` is 2 or more and the last verdict was not `ACCEPT`, stop and recommend that a
+   human decide the remaining items instead of running another round.
+4. If the user has authorised commits in this session, commit with
+   `design(<feature>): reconcile round <N>`. Otherwise tell them to commit before the next
+   review.
+5. Reply with: counts per disposition, the items needing a human decision or evidence, and the
+   recommended next step. Do not paste the documents into the chat.
