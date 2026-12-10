@@ -4,7 +4,7 @@ Dec 9, 2026 · @Yuri Mospan
 
 ## Overview
 
-Five skills run a feature from design to reviewed code using two model families, one as author and the other as reviewer. In the examples here, Claude Code authors and reconciles, Gemini in Antigravity reviews, and a person approves. The roles can switch from one feature to the next. The two tools never talk to each other; they hand off through files in `docs/design/<feature>/` in the git repository.
+Five skills run a feature from design to reviewed code using two model families, one as author and the other as reviewer. In the examples here, Claude Code authors, reconciles and implements, Gemini in Antigravity reviews, and a person approves. The roles can switch from one feature to the next. The two tools never talk to each other; they hand off through files in `docs/design/<feature>/` in the git repository.
 
 This guide gives a copy-ready prompt for each skill. Every example uses the made-up feature slug `bulk-price-import`; replace it with your own.
 
@@ -13,19 +13,19 @@ This guide gives a copy-ready prompt for each skill. Every example uses the made
 | `design-author` | Author | `brief.md`, `AGENTS.md`, cited code | `proposal-v1.md`, `status.yaml`, and `brief.md` when it completed the brief from your answers |
 | `design-review` | Reviewer | brief, latest proposal, cited code | `review-vN.<model>.md` |
 | `design-reconcile` | Author | brief, proposal, reviews | `decision-log.md`, `proposal-v(N+1).md`, `status.yaml` |
-| `impl-author` | Author | `proposal-approved.md`, `brief.md`, `decision-log.md` | `implementation-plan.md`, the code, `status.yaml` |
+| `impl-author` | Author | `proposal-approved.md`, `brief.md`, `decision-log.md`, the latest implementation review | `implementation-plan.md`, the code, `status.yaml` |
 | `impl-review` | Reviewer | `proposal-approved.md`, the branch diff | `impl-review-<short-sha>.<model>.md` |
 
 The cycle for one feature:
 
 1. Write `brief.md`: problem, goals, non-goals, constraints, acceptance criteria.
 2. Run `design-author` and commit the proposal.
-3. Run `design-review` (round 1) against that commit.
-4. Run `design-reconcile` and commit the decision log and the revised proposal.
-5. Run `design-review` again (round 2) on the revised proposal.
+3. Run `design-review` (round 1) against that commit, then commit the review file.
+4. Run `design-reconcile` and commit the decision log and the revised proposal. If it stops for your decision or for evidence, run it again with your answers.
+5. Run `design-review` again (round 2) on the revised proposal, then commit the review file.
 6. A person decides the open items, saves the accepted version as `proposal-approved.md`, and sets `state: approved` in `status.yaml`.
 7. Run `impl-author` on a branch, with one model as the only writer.
-8. Run `impl-review` on the branch before merging.
+8. Run `impl-review` on the branch before merging, then commit the review file.
 9. Run `impl-author` again to fix the review findings, then repeat step 8 on the new commit.
 
 For a small change, the files stay the same and one review round is enough: when round 1 ends with `ACCEPT`, skip steps 4 and 5 and go to step 6. Keep the full cycle for CDC, tenancy and contract changes.
@@ -56,7 +56,7 @@ the source files the proposal cites. Write review-v1.claude.md and change nothin
 
 ## Before you start
 
-Each feature needs its own folder, `docs/design/<feature>/`, and both tools must have the skills. Install each skill once per machine, at the user level, for both tools:
+Each feature needs its own folder, `docs/design/<feature>/`, and both tools must have the skills. Install the five skills once per machine, at the user level, for both tools. Run the command once for each skill name:
 
 ```
 npx skills add https://github.com/Mi9-LLC/agent-skills --skill <skill-name> --global -a claude-code -a antigravity
@@ -64,7 +64,7 @@ npx skills add https://github.com/Mi9-LLC/agent-skills --skill <skill-name> --gl
 
 The installer puts one copy in `~/.agents/skills/<skill-name>` and links it into `~/.claude/skills/` for Claude Code and `~/.gemini/config/skills/` for Antigravity. On Windows the links are directory junctions, which need no Developer Mode or administrator rights. Nothing is installed into the product repository.
 
-A user-level install has two limits. Antigravity remote agents load only skills committed under `.agents/skills/` in the repository, so they do not see these. A CI runner has no user-level skills either, so a pipeline step must install `impl-review` before it uses it.
+A user-level install has two limits. Antigravity remote agents do not see skills that are installed only on your machine; they load skills committed under `.agents/skills/` in the repository or uploaded under Customizations > Skills. A CI runner has no user-level skills either, so a pipeline step must install `impl-review` before it uses it.
 
 - **Feature slug.** Put it right after the skill name. If you leave it out, the skill asks for it.
 - **Invocation.** `/skill-name` works in both tools. A plain sentence such as "review the design for bulk-price-import" triggers the same skill from its description.
@@ -74,7 +74,15 @@ A user-level install has two limits. Antigravity remote agents load only skills 
 - **Reviewers do not commit.** Commit the review file yourself before the next step. If the review ran in a separate checkout or worktree, copy the file into your working tree first.
 - **Approval is manual.** No skill creates `proposal-approved.md` or sets the state to approved. You do both.
 
-`status.yaml` in the feature folder tracks the state: `drafted`, `in-review`, `reconciling`, `approved`, `implementing`.
+`status.yaml` in the feature folder tracks the state.
+
+| State | Meaning | Set by |
+| --- | --- | --- |
+| `drafted` | A proposal version is written and not reviewed yet | `design-author`; you, for a version written after a `design-gap` |
+| `in-review` | The revised proposal waits for the next review round | `design-reconcile` |
+| `reconciling` | Open items wait for your decision or for evidence, or two rounds passed without `ACCEPT` | `design-reconcile` |
+| `approved` | `proposal-approved.md` exists and you signed it off | You |
+| `implementing` | The first implementation phase has started | `impl-author` |
 
 ## design-author
 
@@ -171,23 +179,25 @@ Same as usual, but treat R1-07 as accepted even though it is a preference; I wan
 staging-table approach it recommends.
 ```
 
+**After you have decided the open items**
+
+```
+/design-reconcile bulk-price-import
+
+Answers to the open items of round 1. R1-04: the platform team timed the 50k-row apply at 14
+seconds in one transaction, so the single transaction stays. Item 1 under "Needs human
+decision": use the staging table. Record them in decision-log.md and update proposal-v2.md.
+```
+
 Defaults built into the skill:
 
 - Preference findings below High severity are rejected and listed under "Deferred preferences" so you can override them.
 - A Critical finding is never rejected silently; it goes under "Needs human decision".
 - Two findings that conflict with each other go to you as a trade-off.
 
-**After you decided the open items**
+The skill stops and waits for a person when any item needs a decision or evidence, or when two rounds have passed without an `ACCEPT` verdict. In both cases it sets the state to `reconciling`.
 
-```
-/design-reconcile bulk-price-import
-
-Answers to the open items of round 1. R1-04: the platform team timed the 50k-row apply at 14
-seconds in one transaction, so the single transaction stays. Decision 1: use the staging table.
-Record them in decision-log.md and update proposal-v2.md.
-```
-
-The skill stops and waits for a person when any item needs a decision or evidence, or when two rounds have passed without an `ACCEPT` verdict. In both cases it sets the state to `reconciling`. When you run it again with your answers, it appends them to the same round in `decision-log.md`, applies what they require to the proposal version it already wrote, and sets the state to `in-review` once no item is open.
+When you run it again with your answers, it appends them to the same round in `decision-log.md` and applies what they require to the proposal version it already wrote. It does not invent an answer for an item you left out. Once no item is open it sets the state to `in-review`, and the next review round runs. After two rounds without `ACCEPT` the state stays `reconciling`: no further review runs, and you go to approval.
 
 ## impl-author
 
@@ -229,7 +239,7 @@ What to put in the prompt:
 - Whether to stop after each phase or run all phases.
 - Whether it may commit.
 
-When the code cannot follow the design, the skill stops and asks. It does not record an approval. If you accept a different approach, change `proposal-approved.md` yourself; the code then follows the approved design and `impl-review` finds no deviation. A `design-gap` finding is not fixed in code; it goes back through the design cycle.
+When the code cannot follow the design, the skill stops and asks. It does not record an approval. If you accept a different approach, change `proposal-approved.md` yourself; the code then follows the approved design and `impl-review` finds no deviation. A `design-gap` finding is not fixed in code; it goes back through the design cycle by hand, in the four steps listed under `impl-review` below.
 
 ## impl-review
 
@@ -261,9 +271,9 @@ What to put in the prompt:
 
 If the code exposes a flaw in the approved design, the skill reports a `design-gap` finding. It is not fixed in the code review, and no skill takes it back through the design cycle for you. Do it by hand:
 
-1. Write the corrected design, or have the authoring model write it, as the next `proposal-vN.md`. Start from `proposal-approved.md` and name the `I-nn` finding in its "Changes since" list.
+1. Write the corrected design, or have the authoring model write it, as the next `proposal-vN.md`. Start from `proposal-approved.md` and name the `I-nn` finding in its "Changes since" list. Add a short entry to `decision-log.md` that names the finding and the change, because the reviewer reads the decision log from round 2 on.
 2. Set `proposal_version` and `state: drafted` in `status.yaml`, and commit.
-3. Run `design-review` on the new version, and `design-reconcile` if the review asks for changes.
+3. Run `design-review` on the new version. If the verdict is not `ACCEPT`, run `design-reconcile`. When two rounds have already passed, it writes its answers and the next version and then hands the remaining items to you, with no further review round.
 4. Approve the result: replace `proposal-approved.md` and set `state: approved`. Then run `impl-author` again; it adds the tasks the changed design needs.
 
 ## Reading the output
@@ -274,7 +284,7 @@ Both review skills end with one of three verdicts on the last line, so a script 
 | --- | --- | --- |
 | `BLOCK` | A Critical finding, or a requirement the design cannot meet | A Critical finding, a High design gap, or failing checks |
 | `REVISE` | A High finding, or several Medium ones that change the design | A High finding, an untested acceptance criterion, or an unapproved deviation |
-| `ACCEPT` | Only Medium and Low findings remain | No `BLOCK` or `REVISE` condition holds, and only Medium and Low findings remain |
+| `ACCEPT` | Only Medium and Low findings remain, and none changes the design | No `BLOCK` or `REVISE` condition holds, and only Medium and Low findings remain |
 
 Both reviews use the same four severity levels. Each skill defines them for what it reviews.
 
@@ -328,4 +338,4 @@ Common mistakes:
 | Reviewing an uncommitted proposal | The review cannot be tied to a version | Commit first, pass the SHA |
 | Running the reviewer in your working tree | It may touch files you are editing | Use a clean checkout or a worktree |
 | Asking the reviewer to "improve" the proposal | It rewrites instead of reviewing | Ask for findings only |
-| Running `impl-author` or `impl-review` before approval | The skill stops | Create `proposal-approved.md` yourself after sign-off |
+| Running `impl-author` or `impl-review` before approval | The skill stops | Create `proposal-approved.md` yourself after sign-off and set `state: approved` |
