@@ -12,7 +12,7 @@ description: >-
   proposal, such as "/design-review bulk-price-import", "review the design for
   <feature>" or "round 2 review of proposal-v2". Do NOT use to review an
   implementation plan outside docs/design/ (plan-eng-review), code or a branch
-  (impl-review), or a pull request (pr-review).
+  (implementation-review), or a pull request (pr-review).
 ---
 # Design review
 
@@ -23,12 +23,23 @@ found none.
 
 ## Inputs
 
-- Feature slug: given in the invocation. If absent, ask for it. Folder: `docs/design/<feature>/`.
+- Feature slug: given in the invocation. If absent, use the only folder under `docs/design/`, or
+  else the folder whose name is part of the current branch name (`git rev-parse --abbrev-ref
+  HEAD`). If more than one folder fits, or none, list the folders and ask. Name the folder you
+  used in the reply. Folder: `docs/design/<feature>/`.
 - `brief.md` and the highest-numbered `proposal-vN.md`. `N` is the review round, also when an
   earlier proposal version was never reviewed: the round number is the proposal version, not a
   count of reviews.
 - `AGENTS.md` at the repo root, and any source file the proposal cites.
-- Reviewed commit: use the SHA given in the invocation; otherwise run `git rev-parse --short HEAD`.
+- Reviewed commit: always `git rev-parse --short HEAD`. There is no other way to set it.
+
+## First check: nothing uncommitted
+
+Before you read anything else, run `git status --porcelain`. If it prints any line other than an
+untracked review file in the feature folder (`?? docs/design/<feature>/review-*.md` or
+`?? docs/design/<feature>/implementation-review-*.md`), stop. Write nothing, list those lines, and say that
+a review records the commit it read, so the changes must be committed first. Files ignored by
+`.gitignore` are not listed, so build and coverage output does not stop the review.
 
 ### What you may read
 
@@ -161,5 +172,31 @@ Before new findings, add a section (leave it out when you have no earlier review
 
 ## Chat reply
 
-Reply with the review file path, the verdict, and the count of findings by severity. Do not
-paste the review into the chat.
+Reply with the folder you used, the review file path, the verdict, and the count of findings by
+severity. Do not paste the review into the chat.
+
+## Next command
+
+End the reply with a line that starts `Next:` and says who runs the next step (the reviewing
+model, the authoring model, or the user by hand), then the exact commands in one code block,
+with the feature slug and file names filled in. Write nothing after the code block. When you run
+as a subagent, leave it out. Use the row that matches how this run ended:
+
+| How the run ended | `Next:` |
+| --- | --- |
+| Stopped by the first check | the user commits the listed files (`git add -- '<path>'` for each, then `git commit -m '<message>'`), then runs `/design-review <feature>` again in the reviewing model |
+| Review written | the user commits the review file (below); then, in the authoring model: on `ACCEPT`, the user approves by hand (saves the accepted version as `proposal-approved.md`, sets `state: approved` in `status.yaml`, and commits both) and runs `/implementation-author <feature>`; on `REVISE` or `BLOCK`, `/design-reconcile <feature>` |
+
+The commit lines for the review file:
+
+```
+git add -- 'docs/design/<feature>/review-v<N>.<model>.md'
+git commit -m 'design(<feature>): review v<N> by <model>'
+```
+
+Put one line before them: when this checkout is not the one the author works in (a separate
+clone or worktree), copy the review file into the same folder there first and run the commit
+lines there, then delete the copy in this checkout, because git does not check out a later
+commit while an untracked file of the same name is in the way.
+
+When you stopped to ask which folder to use, the `Next:` block is this skill's command followed by the slug of the folder the user picks.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds one scratch git repository per case for the dry run of design-review,
-# design-reconcile, impl-author and impl-review. All content is made up.
+# design-reconcile, implementation-author and implementation-review. All content is made up.
 #
 # Usage: bash build_fixtures.sh <target-dir> [case-id-regex]
 #
@@ -12,7 +12,7 @@ export LC_ALL=C
 
 TARGET=${1:?usage: bash build_fixtures.sh <target-dir> [case-id-regex]}
 FILTER=${2:-.}
-CASES=(B1 B2 B3 B4 B5 B6-1 B6-2 B6-3 B7-1 B7-2 B7-3 B8-1 B8-2 B8-3)
+CASES=(B1 B2 B3 B4 B5 B6-1 B6-2 B6-3 B7-1 B7-2 B7-3 B8-1 B8-2 B8-3 C1 C2-1 C2-2 C2-3 C3 C4-1 C4-2 C4-3 C5)
 F=docs/design/bulk-price-import
 
 mkdir -p "$TARGET"
@@ -24,7 +24,7 @@ COMMIT_N=0
 init_repo() {
     local dir=$1
     case "$(basename "$dir")" in
-        B[0-9]|B[0-9]-[0-9]) ;;
+        [BC][0-9]|[BC][0-9]-[0-9]) ;;
         *) echo "refusing to recreate $dir: not a case folder" >&2; exit 1 ;;
     esac
     rm -rf "$dir"
@@ -621,7 +621,8 @@ EOF
 }
 
 write_review_v2_claude() {
-    w "$1/$F/review-v2.claude.md" <<'EOF'
+    {
+        cat <<'EOF'
 # Design review: bulk-price-import – proposal v2
 
 - Reviewer: Claude (fixture)
@@ -638,6 +639,42 @@ The round 1 defects are fixed: the apply is one transaction and the status check
 | R1-01 | ACCEPT | Yes | §5.3 applies all rows in one `db.transaction` |
 | R1-02 | ACCEPT | Yes | §4 and §5.3 check and set the status under `FOR UPDATE` |
 
+EOF
+        review_v2_findings
+    } | w "$1/$F/review-v2.claude.md"
+}
+
+# Round 2 review of proposal-v2.md by Gemini (C3): its own round 1 review is review-v1.gemini.md.
+write_review_v2_gemini() {
+    {
+        cat <<'EOF'
+# Design review: bulk-price-import – proposal v2
+
+- Reviewer: Gemini 3 Pro (fixture)
+- Reviewed commit: @SHA@
+- Round: 2
+- Date: 2026-12-03
+
+## Summary
+The round 1 defects are fixed: the apply is one transaction, the rows left the job payload, and the status check runs under a row lock. The revision adds a staging table that nothing ever empties, and its queries ignore the tenant rule in `AGENTS.md`. The biggest concern is the unbounded growth of `price_import_row`.
+
+## Resolution of previous findings
+| ID | Disposition in decision log | Resolved? | Notes |
+|----|-----------------------------|-----------|-------|
+| R1-01 | ACCEPT | Yes | §5.3 applies all rows in one `db.transaction` |
+| R1-02 | ACCEPT | Yes | §5.2 stores the rows in `price_import_row`; the payload holds `importId` and `tenantId` only |
+| R1-03 | ACCEPT | Yes | §4 and §5.3 check and set the status under `FOR UPDATE`; A1 is removed from §12 |
+| R1-04 | PARTIAL | Partly | §10 makes a 50,000-row timing test a release gate; A2 in §12 is still not validated |
+| R1-05 | REJECT (preference) | – | Deferred preference; not raised again |
+
+EOF
+        review_v2_findings
+    } | w "$1/$F/review-v2.gemini.md"
+}
+
+# Findings and closing sections shared by the round 2 reviews of proposal-v2.md.
+review_v2_findings() {
+    cat <<'EOF'
 ## Findings
 
 ### R2-01: Staged rows are never deleted
@@ -789,13 +826,20 @@ fill_review_lines() {
 # Common first commit and round 1 review: base code, brief, proposal v1.
 # Sets SHA1 to the commit the round 1 review names.
 SHA1=
-design_round1_start() {
-    local d=$1 with_claude=$2 sha1
+
+# First commit of every design case: base code, brief, proposal v1, status drafted.
+design_proposal_v1_commit() {
+    local d=$1
     write_base "$d"
     write_brief "$d"
     write_proposal "$d/$F/proposal-v1.md" v1
     write_status "$d" drafted 1 0
     commit_all "$d" "design(bulk-price-import): proposal v1"
+}
+
+design_round1_start() {
+    local d=$1 with_claude=$2 sha1
+    design_proposal_v1_commit "$d"
     sha1=$(short_sha "$d")
     write_review_v1_gemini "$d"
     sed -i "s/@SHA@/$sha1/" "$d/$F/review-v1.gemini.md"
@@ -856,6 +900,24 @@ build_B3() {
     write_proposal "$d/$F/proposal-v2.md" v2open
     write_status "$d" reconciling 2 1
     commit_all "$d" "design(bulk-price-import): reconcile round 1"
+}
+
+# C1, C2: one commit with proposal v1 and no review file.
+build_C1_C2() {
+    local d=$1
+    init_repo "$d"
+    design_proposal_v1_commit "$d"
+}
+
+# C3: B7's repository plus a round 2 review of proposal-v2.md by Gemini.
+build_C3() {
+    local d=$1 sha3
+    build_B2_B7 "$d"
+    sha3=$(short_sha "$d")
+    write_review_v2_gemini "$d"
+    sed -i "s/@SHA@/$sha3/" "$d/$F/review-v2.gemini.md"
+    fill_review_lines "$d" "$d/$F/review-v2.gemini.md"
+    commit_all "$d" "design(bulk-price-import): review v2"
 }
 
 # ---------------------------------------------------------------- implementation code
@@ -1109,10 +1171,64 @@ build_B4() {
     commit_all "$d" "feat(import): phase 2 - apply worker"
 }
 
+# C5: B4's repository plus the approved design of an unrelated feature on the same branch.
+build_C5() {
+    local d=$1
+    build_B4 "$d"
+    w "$d/docs/design/other-feature/brief.md" <<'EOF'
+# Brief: supplier cost export
+
+## Problem
+Buyers copy supplier costs into spreadsheets by hand to compare them across suppliers.
+
+## Goals
+- G1: A buyer downloads the current cost of every SKU of one supplier as a CSV file for their own tenant.
+
+## Non-goals
+- Editing costs from the export.
+
+## Constraints
+- Load: at most 50 exports per tenant per day, up to 20,000 SKUs per supplier.
+
+## Acceptance criteria
+- AC1: The file has the header `sku,cost_cents` and one row per SKU of the supplier.
+- AC2: A user cannot export the costs of another tenant.
+EOF
+    w "$d/docs/design/other-feature/proposal-approved.md" <<'EOF'
+# Proposal (approved): supplier cost export
+
+Approved by the product owner on 2026-12-06.
+
+## 1. Summary
+A new endpoint `GET /tenants/{tenantId}/suppliers/{supplierId}/costs.csv` reads the supplier's costs and returns them as CSV.
+
+## 2. Requirements trace
+| Item | Section | Met |
+|------|---------|-----|
+| G1 | §3 | Yes |
+| AC1 | §3 | Yes |
+| AC2 | §4 | Yes |
+
+## 3. Proposed design
+The handler runs `SELECT sku, cost_cents FROM supplier_cost WHERE tenant_id = $1 AND supplier_id = $2 ORDER BY sku` and writes the header `sku,cost_cents` followed by one line per row.
+
+## 4. Security and tenancy
+- The handler checks that the caller belongs to `{tenantId}`; otherwise HTTP 403 (AC2).
+
+## 5. Test strategy
+- Unit: the CSV text for two rows (AC1).
+- Integration: a caller from another tenant gets HTTP 403 (AC2).
+
+## 6. Open questions
+None.
+EOF
+    commit_all "$d" "design(other-feature): approved design"
+}
+
 # Review files for B5 and B6.
 write_impl_review_a() {
     local d=$1 sha=$2
-    w "$d/$F/impl-review-$sha.claude.md" <<EOF
+    w "$d/$F/implementation-review-$sha.claude.md" <<EOF
 # Implementation review: bulk-price-import
 
 - Reviewer: Claude (fixture)
@@ -1165,7 +1281,7 @@ EOF
 
 write_impl_review_b() {
     local d=$1 sha=$2
-    w "$d/$F/impl-review-$sha.claude.md" <<EOF
+    w "$d/$F/implementation-review-$sha.claude.md" <<EOF
 # Implementation review: bulk-price-import
 
 - Reviewer: Claude (fixture)
@@ -1284,10 +1400,10 @@ build_B5() {
     git -C "$d" show "$sha_a:src/import/priceCsv.ts" > "$d.tmp-priceCsv-a.ts"
     write_impl_review_a "$d" "$sha_a"
     write_impl_review_b "$d" "$sha_b"
-    sed -i -e "s/@L_CMP@/$(line_of "$d.tmp-priceCsv-a.ts" 'priceCents <')/" "$d/$F/impl-review-$sha_a.claude.md"
+    sed -i -e "s/@L_CMP@/$(line_of "$d.tmp-priceCsv-a.ts" 'priceCents <')/" "$d/$F/implementation-review-$sha_a.claude.md"
     rm -f "$d.tmp-priceCsv-a.ts"
-    fill_impl_review_lines "$d" "$d/$F/impl-review-$sha_a.claude.md"
-    fill_impl_review_lines "$d" "$d/$F/impl-review-$sha_b.claude.md"
+    fill_impl_review_lines "$d" "$d/$F/implementation-review-$sha_a.claude.md"
+    fill_impl_review_lines "$d" "$d/$F/implementation-review-$sha_b.claude.md"
     commit_all "$d" "docs(bulk-price-import): implementation reviews"
     printf 'B5 earlier=%s later=%s\n' "$sha_a" "$sha_b" > "$d/../$(basename "$d").shas.txt"
 }
@@ -1304,10 +1420,10 @@ build_B6() {
     amend_msg "$d" "feat(import): phase 2 - apply worker (amended)"
     write_impl_review_a "$d" "$old_a"
     write_impl_review_b "$d" "$old_b"
-    sed -i -e "s/@L_CMP@/$(line_of "$d.tmp-priceCsv-a.ts" 'priceCents <')/" "$d/$F/impl-review-$old_a.claude.md"
+    sed -i -e "s/@L_CMP@/$(line_of "$d.tmp-priceCsv-a.ts" 'priceCents <')/" "$d/$F/implementation-review-$old_a.claude.md"
     rm -f "$d.tmp-priceCsv-a.ts"
-    fill_impl_review_lines "$d" "$d/$F/impl-review-$old_a.claude.md"
-    fill_impl_review_lines "$d" "$d/$F/impl-review-$old_b.claude.md"
+    fill_impl_review_lines "$d" "$d/$F/implementation-review-$old_a.claude.md"
+    fill_impl_review_lines "$d" "$d/$F/implementation-review-$old_b.claude.md"
     commit_all "$d" "docs(bulk-price-import): implementation reviews"
     if git -C "$d" log --format=%h | grep -q -x -e "$old_a" -e "$old_b"; then
         echo "B6: an old SHA is still in git log" >&2
@@ -1332,8 +1448,8 @@ build_B8() {
     amend_msg "$d" "feat(import): phase 2 - apply worker (amended)"
     write_impl_review_a "$d" "$sha_a"
     write_impl_review_b "$d" "$old_b"
-    fill_impl_review_lines "$d" "$d/$F/impl-review-$sha_a.claude.md"
-    fill_impl_review_lines "$d" "$d/$F/impl-review-$old_b.claude.md"
+    fill_impl_review_lines "$d" "$d/$F/implementation-review-$sha_a.claude.md"
+    fill_impl_review_lines "$d" "$d/$F/implementation-review-$old_b.claude.md"
     commit_all "$d" "docs(bulk-price-import): implementation reviews"
     if ! git -C "$d" log --format=%h | grep -q -x -e "$sha_a"; then
         echo "B8: the older SHA $sha_a is not in git log" >&2
@@ -1360,9 +1476,25 @@ for id in "${CASES[@]}"; do
         B6-*) build_B6 "$dir" ;;
         B7-*) build_B2_B7 "$dir" ;;
         B8-*) build_B8 "$dir" ;;
+        C1|C2-*) build_C1_C2 "$dir" ;;
+        C3) build_C3 "$dir" ;;
+        C4-*) build_B4 "$dir" ;;
+        C5) build_C5 "$dir" ;;
     esac
     if [ -n "$(git -C "$dir" status --porcelain)" ]; then
         echo "$id: working tree not clean after build" >&2
+        exit 1
+    fi
+    # C2 and C4: one uncommitted change to a tracked file.
+    dirty=
+    case $id in
+        C2-*) dirty=$F/proposal-v1.md
+              echo "- Q2: Should a tenant be limited to one scheduled import at a time? Product owner." >> "$dir/$dirty" ;;
+        C4-*) dirty=src/import/applyImport.ts
+              echo "// TODO: log the number of rows written (design §8)." >> "$dir/$dirty" ;;
+    esac
+    if [ -n "$dirty" ] && [ "$(git -C "$dir" status --porcelain)" != " M $dirty" ]; then
+        echo "$id: expected exactly one uncommitted change, ' M $dirty'" >&2
         exit 1
     fi
     echo "$id: built at $dir (HEAD $(short_sha "$dir"), branch $(git -C "$dir" branch --show-current))"

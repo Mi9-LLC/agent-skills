@@ -11,7 +11,7 @@ description: >-
   to the findings or revise the proposal, such as "/design-reconcile
   bulk-price-import". Do NOT use to write the review (design-review), to draft
   the first proposal (design-author), for pushback on an idea that has no review
-  file (anti-sycophancy), or to change code (impl-author).
+  file (anti-sycophancy), or to change code (implementation-author).
 ---
 # Design reconcile
 
@@ -21,7 +21,10 @@ wrote it, and accepting a finding because another model said it.
 
 ## Inputs
 
-- Feature slug: given in the invocation. If absent, ask for it. Folder: `docs/design/<feature>/`.
+- Feature slug: given in the invocation. If absent, use the only folder under `docs/design/`, or
+  else the folder whose name is part of the current branch name (`git rev-parse --abbrev-ref
+  HEAD`). If more than one folder fits, or none, list the folders and ask. Name the folder you
+  used in the reply. Folder: `docs/design/<feature>/`.
 - `brief.md`, the highest-numbered `proposal-vN.md`, and every `review-vN.*.md` for that same N.
 - `decision-log.md` if it exists (earlier rounds).
 - `AGENTS.md` and any source file a finding or the proposal cites.
@@ -134,8 +137,27 @@ round wrote.
    human.
 3. If `rounds` is 2 or more and any review of that round has a verdict other than `ACCEPT`,
    stop and recommend that a human decide the remaining items instead of running another round.
-4. If the user has authorised commits in this session, commit with
-   `design(<feature>): reconcile round <N>`. Otherwise tell them to commit before the next
-   review.
-5. Reply with: counts per disposition, the items needing a human decision or evidence, and the
-   recommended next step. Do not paste the documents into the chat.
+4. Commit `decision-log.md`, `proposal-v<N+1>.md` and `status.yaml` with
+   `design(<feature>): reconcile round <N>`, or, in a run that records a person's answers, with
+   `design(<feature>): reconcile round <N> answers`, unless the invocation says not to commit.
+   Running this skill is the request to commit. Stage only the files this run wrote, each by its
+   path (`git add -- '<path>'`), never `git add -A` or `git add .`. Follow the repository's
+   commit message rules and let its hooks run. If the commit fails, report the error and leave
+   the files uncommitted; never retry with `--no-verify`.
+5. Reply with: the folder you used, counts per disposition, and the items needing a human
+   decision or evidence. Do not paste the documents into the chat.
+6. End the reply with a line that starts `Next:` and says who runs the next step (the reviewing
+   model, the authoring model, or the user by hand), then the exact commands in one code block,
+   with the feature slug filled in. Write nothing after the code block. When you run as a
+   subagent, leave it out. When the commit did not happen, the block starts with the commit
+   lines for the files this run wrote. Check the rows in this order and use the first that
+   matches:
+
+   | How the run ended | `Next:` |
+   | --- | --- |
+   | Stopped to ask which folder | `/design-reconcile` followed by the slug of the folder the user picks |
+   | Stopped: no review file for the current proposal version, and `status.yaml` has `rounds` of 2 or more and `state: reconciling` | the approval-by-hand row below: no further review round runs |
+   | Stopped: no review file for the current proposal version | in the reviewing model: `/design-review <feature>` |
+   | An item under "Needs human decision" or "Needs evidence" is still open (in any round) | in the authoring model: `/design-reconcile <feature>`, followed by one line per open item, such as `R1-04: <your answer>` |
+   | `state: reconciling` because `rounds` is 2 or more and a verdict was not `ACCEPT` | the user approves by hand (saves the accepted version as `proposal-approved.md`, sets `state: approved` in `status.yaml`, and commits both), then runs `/implementation-author <feature>` in the authoring model |
+   | `state: in-review` | in the reviewing model: `/design-review <feature>` |

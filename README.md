@@ -58,8 +58,8 @@ Install either skill this way **instead of** `npx skills add`, not as well: both
 | [`design-author`](#design-author) | Writes `proposal-v1.md` for one feature from `docs/design/<feature>/brief.md` and the code the brief names, with numbered sections, facts labelled apart from assumptions, concrete contracts, failure modes, alternatives, migration and tests. Never invents a missing brief and writes no implementation code. |
 | [`design-review`](#design-review) | Independent review of the latest `proposal-vN.md` by a model that did not write it. Writes one file, `review-vN.<model>.md`, with numbered findings (`R<N>-nn`) and a last line `VERDICT:` with `BLOCK`, `REVISE` or `ACCEPT`, and edits nothing else. |
 | [`design-reconcile`](#design-reconcile) | The proposal's author answers every review finding with `ACCEPT`, `PARTIAL`, `REJECT` or `NEEDS-EVIDENCE` and a reason, appends the round to `decision-log.md` first, then writes the next `proposal-vN.md`. Never approves the design. |
-| [`impl-author`](#impl-author) | Implements `proposal-approved.md` as the feature's only code writer: writes `implementation-plan.md` with small dependency-ordered phases, then builds one phase at a time and ticks a task only when type-check, lint and tests pass. Stops and asks when the code cannot follow the design. |
-| [`impl-review`](#impl-review) | Independent review of a branch against `proposal-approved.md` by a model that did not write the code: conformance per design section, undesigned additions, bugs, and a test for each acceptance criterion. Writes one file, `impl-review-<short-sha>.<model>.md` (or prints to stdout in CI), and fixes nothing. |
+| [`implementation-author`](#implementation-author) | Implements `proposal-approved.md` as the feature's only code writer: writes `implementation-plan.md` with small dependency-ordered phases, then builds one phase at a time and ticks a task only when type-check, lint and tests pass. Stops and asks when the code cannot follow the design. |
+| [`implementation-review`](#implementation-review) | Independent review of a branch against `proposal-approved.md` by a model that did not write the code: conformance per design section, undesigned additions, bugs, and a test for each acceptance criterion. Writes one file, `implementation-review-<short-sha>.<model>.md` (or prints to stdout in CI), and fixes nothing. |
 
 ### Writing and checking code
 
@@ -440,11 +440,11 @@ npx skills add https://github.com/Mi9-LLC/agent-skills --skill anti-sycophancy
 
 ## `design-author`
 
-**What it does.** The first of five skills that run one feature from design to reviewed code with two model families: one model authors, the other reviews, and a person approves. The [prompt guide](docs/guides/Cross-model%20design%20and%20review%20skills%20prompt%20guide.md) shows how the five are used together. This skill reads `docs/design/<feature>/brief.md`, `AGENTS.md` at the repo root, and every code path the brief names (the real interfaces, schemas and call sites, not file names). It lists what it verified in code and what it assumes, and identifies at least two materially different approaches, or says why the others fail against a specific requirement. It then writes `proposal-v1.md` with 13 numbered sections that the reviewer cites: summary, requirements trace, context, failure modes and idempotency (placed before the design for distributed, event-driven, CDC or multi-tenant work), proposed design with concrete contracts and a Mermaid diagram of the data and control flow, alternatives considered, security and tenancy (including input validation at boundaries), observability and operations, migration and rollback (feature flags, compatibility with the previous application version during rollout, the point of no return), test strategy, performance, cost and scale (any performance target from the brief, latency on the hot path, and bundle size and network requests for frontend changes), assumptions (`A1…`) and open questions (`Q1…`). Every non-obvious statement is labelled **Fact** (with a file path, doc link or brief reference) or **Assumption** (with an `A#`). Last, it writes `status.yaml` with `state: drafted` and replies with the proposal path, the top three risks it sees in its own design, and the open questions that need a person.
+**What it does.** The first of five skills that run one feature from design to reviewed code with two model families: one model authors, the other reviews, and a person approves. The [prompt guide](docs/guides/Cross-model%20design%20and%20review%20skills%20prompt%20guide.md) shows how the five are used together. This skill reads `docs/design/<feature>/brief.md`, `AGENTS.md` at the repo root, and every code path the brief names (the real interfaces, schemas and call sites, not file names). It lists what it verified in code and what it assumes, and identifies at least two materially different approaches, or says why the others fail against a specific requirement. It then writes `proposal-v1.md` with 13 numbered sections that the reviewer cites: summary, requirements trace, context, failure modes and idempotency (placed before the design for distributed, event-driven, CDC or multi-tenant work), proposed design with concrete contracts and a Mermaid diagram of the data and control flow, alternatives considered, security and tenancy (including input validation at boundaries), observability and operations, migration and rollback (feature flags, compatibility with the previous application version during rollout, the point of no return), test strategy, performance, cost and scale (any performance target from the brief, latency on the hot path, and bundle size and network requests for frontend changes), assumptions (`A1…`) and open questions (`Q1…`). Every non-obvious statement is labelled **Fact** (with a file path, doc link or brief reference) or **Assumption** (with an `A#`). Last, it writes `status.yaml` with `state: drafted`, commits, and replies with the folder it used, the proposal path, the top three risks it sees in its own design, and the open questions that need a person. Like the other four skills, it ends the reply with a `Next:` line that names the model for the next step and the exact command, here `/design-review <feature>` in the reviewing model.
 
 **Requirements.** A feature folder `docs/design/<feature>/` with a `brief.md` that states the problem, goals, non-goals, constraints and acceptance criteria. If `brief.md` is missing or lacks any of these, the skill asks you for the missing parts, writes `brief.md` only from your answers, and does not design until the brief is complete.
 
-**How to run.** `/design-author <feature>`, for example `/design-author bulk-price-import`, or a plain sentence such as "write the design proposal for bulk-price-import". The frontmatter declares only `name` and `description`, with no `allowed-tools` or `disallowed-tools`, so the same file works in Claude Code and in Antigravity.
+**How to run.** `/design-author <feature>`, for example `/design-author bulk-price-import`, or `/design-author` alone, or a plain sentence such as "write the design proposal for bulk-price-import". Without a slug it uses the only folder under `docs/design/` that has a `brief.md` and no `proposal-v1.md`, and asks when more than one fits or none does; it never picks a folder that already has a `proposal-v1.md`. The frontmatter declares only `name` and `description`, with no `allowed-tools` or `disallowed-tools`, so the same file works in Claude Code and in Antigravity.
 
 **Use it for.** Starting the design cycle for one feature when a second model will review the proposal before anyone writes code.
 
@@ -452,20 +452,22 @@ npx skills add https://github.com/Mi9-LLC/agent-skills --skill anti-sycophancy
 
 **What it does not do.** Invent a missing brief. Write implementation code beyond contracts and short illustrative snippets. Add a queue, cache, service or abstraction that the stated load and requirements do not need (one added for future needs is named as such, with its trigger). Hedge against the review ("a reviewer might object that…"). Read or write `review-*.md` or `decision-log.md`: revising the proposal after a review is the job of [`design-reconcile`](#design-reconcile).
 
-**What it produces.** `docs/design/<feature>/proposal-v1.md`, `status.yaml` (`state: drafted`, `proposal_version: 1`, `rounds: 0`), and `brief.md` when it had to complete the brief from your answers. The review must run against a committed proposal, so it commits with `design(<feature>): proposal v1` when you authorised commits in the session, and otherwise tells you to commit before the review.
+**What it produces.** `docs/design/<feature>/proposal-v1.md`, `status.yaml` (`state: drafted`, `proposal_version: 1`, `rounds: 0`), and `brief.md` when it had to complete the brief from your answers. The review must run against a committed proposal, so it commits the files it wrote, and `brief.md` when that is not committed yet, with `design(<feature>): proposal v1` unless the command says "do not commit". It stages each file by its path, follows the repository's commit rules and hooks, and reports a failed commit without retrying it with `--no-verify`.
 
 **Example.**
 
 ```
 You: /design-author bulk-price-import
-Claude: Wrote docs/design/bulk-price-import/proposal-v1.md and status.yaml (state: drafted).
+Claude: Folder: docs/design/bulk-price-import. Wrote proposal-v1.md and status.yaml
+  (state: drafted) and committed them as "design(bulk-price-import): proposal v1".
   Top three risks: §4 the same CSV uploaded twice, §9 the point of no return at the
   scheduled apply, A2 (50k rows fit in one transaction) not verified.
   Open questions: Q1 which time zone the scheduled time uses (product owner).
-  Commit the proposal before starting the review.
+  Next: in the reviewing model, run
+    /design-review bulk-price-import
 ```
 
-**Pairs with.** [`design-review`](#design-review) reviews this proposal with the other model, [`design-reconcile`](#design-reconcile) answers the review, a person saves the accepted version as `proposal-approved.md`, [`impl-author`](#impl-author) builds it, and [`impl-review`](#impl-review) checks the branch. [`new-feature`](#new-feature) is different: it runs an open design interview when there is no design folder yet, while this skill starts from a brief in `docs/design/<feature>/` and writes a proposal for another model to review.
+**Pairs with.** [`design-review`](#design-review) reviews this proposal with the other model, [`design-reconcile`](#design-reconcile) answers the review, a person saves the accepted version as `proposal-approved.md`, [`implementation-author`](#implementation-author) builds it, and [`implementation-review`](#implementation-review) checks the branch. [`new-feature`](#new-feature) is different: it runs an open design interview when there is no design folder yet, while this skill starts from a brief in `docs/design/<feature>/` and writes a proposal for another model to review.
 
 **Install.**
 
@@ -483,28 +485,31 @@ The installer puts one copy in `~/.agents/skills/design-author` and links it int
 
 **What it does.** The independent, skeptical review of a design proposal by a model that did not write it. It reads `brief.md`, the highest-numbered `proposal-vN.md` (`N` is the review round), `AGENTS.md`, and every source file the proposal cites, and opens a cited file before it asserts anything about it. In round 1 it reads nothing else in `docs/design/`: no `decision-log.md`, no other review file, no `status.yaml`. From round 2 it also reads `decision-log.md` and its own previous review (its highest-numbered earlier review file, because a proposal version can go unreviewed; with none it says so and leaves out the table), never another model's review. It then adds a "Resolution of previous findings" table, judges whether each `REJECT` and `PARTIAL` rationale in the decision log holds (and re-raises a finding once, naming the flaw, when it does not; it does this also with no earlier review of its own, and the finding is then a new one that names the log entry), reports new problems the revisions introduced, and raises no new `preference` findings. For distributed, event-driven, CDC or multi-tenant designs it checks failure and consistency (including concurrency, two requests or workers acting on the same data) and tenant isolation first, then requirements coverage, boundaries and contracts, security, operations (feature flags, migration order, rollback), performance and cost against the stated load and any target in the brief, unnecessary complexity, and testability. Each finding `R<N>-nn` has a severity (Critical, High, Medium, Low), a type (`defect`, `risk`, `assumption-to-validate`, `preference`), the proposal section, the problem, a concrete consequence and the smallest change that fixes it. The last line of the file is `VERDICT:` with `BLOCK` (a Critical finding, or a requirement the design cannot meet), `REVISE` (no `BLOCK` condition holds, and the review has at least one of: a High finding; Medium findings that change the design's shape, one alone or several together) or `ACCEPT` (no `BLOCK` or `REVISE` condition holds, and only Medium and Low findings remain); scripts parse that line.
 
-**Requirements.** A committed `proposal-vN.md` and its `brief.md` in `docs/design/<feature>/`, and a reviewing model that did not write the proposal. The reviewed commit is the SHA given in the prompt, otherwise `git rev-parse --short HEAD`.
+**Requirements.** A committed `proposal-vN.md` and its `brief.md` in `docs/design/<feature>/`, and a reviewing model that did not write the proposal. The reviewed commit is always `git rev-parse --short HEAD`. Before it reads anything, the skill runs `git status --porcelain` and stops, writing nothing, when any change is uncommitted, apart from untracked review files in the feature folder; files `.gitignore` excludes do not count.
 
-**How to run.** `/design-review <feature>`, for example `/design-review bulk-price-import`, or a plain sentence such as "review the design for bulk-price-import". The frontmatter declares only `name` and `description`, with no `allowed-tools` or `disallowed-tools`, so the same file works in Claude Code and in Antigravity. Read-only is therefore kept by the skill's instructions and by running it on a clean checkout or a separate worktree, not by a tool restriction.
+**How to run.** `/design-review <feature>`, for example `/design-review bulk-price-import`, or `/design-review` alone, or a plain sentence such as "review the design for bulk-price-import". The same command runs every round. Without a slug it uses the only folder under `docs/design/`, or else the folder whose name is part of the current branch name, and asks when more than one fits or none does. The frontmatter declares only `name` and `description`, with no `allowed-tools` or `disallowed-tools`, so the same file works in Claude Code and in Antigravity. Read-only is therefore kept by the skill's instructions and by running it on a clean checkout or a separate worktree, not by a tool restriction.
 
 **Use it for.** Round 1 and round 2 of the design review, run by the model that did not author the proposal.
 
 **Triggers on phrases like.** "/design-review bulk-price-import", "review the design for <feature>", "review the proposal", "round 2 review of proposal-v2".
 
-**What it does not do.** Edit anything other than its one review file: no proposal edits, no code edits, no `status.yaml`, no commits. Rewrite the design (it recommends the smallest change per finding). Invent requirements: a requirement it thinks the brief is missing is raised as a question, not a defect. Review an implementation plan outside `docs/design/` (that is [`plan-eng-review`](#plan-eng-review)), code or a branch ([`impl-review`](#impl-review)), or a pull request ([`pr-review`](#pr-review)).
+**What it does not do.** Edit anything other than its one review file: no proposal edits, no code edits, no `status.yaml`, no commits. Rewrite the design (it recommends the smallest change per finding). Invent requirements: a requirement it thinks the brief is missing is raised as a question, not a defect. Review an implementation plan outside `docs/design/` (that is [`plan-eng-review`](#plan-eng-review)), code or a branch ([`implementation-review`](#implementation-review)), or a pull request ([`pr-review`](#pr-review)).
 
-**What it produces.** `docs/design/<feature>/review-vN.<model>.md`, where `<model>` is the reviewer's model family in lowercase (`gemini`, `claude`): a header (reviewer, reviewed commit, round, `Date:`), a summary, the findings ordered by severity and then by proposal section, failure scenarios not covered, unanswered questions, the top three changes before implementation, and the `VERDICT:` line. The chat reply gives the file path, the verdict and the count of findings by severity.
+**What it produces.** `docs/design/<feature>/review-vN.<model>.md`, where `<model>` is the reviewer's model family in lowercase (`gemini`, `claude`): a header (reviewer, reviewed commit, round, `Date:`), a summary, the findings ordered by severity and then by proposal section, failure scenarios not covered, unanswered questions, the top three changes before implementation, and the `VERDICT:` line. The chat reply gives the folder it used, the file path, the verdict and the count of findings by severity, and ends with a `Next:` block: the `git add` and `git commit` lines for the review file (copied first into the author's working tree when the review ran in a separate checkout), then `/design-reconcile <feature>` in the authoring model, or, after `ACCEPT`, approval by hand (save `proposal-approved.md`, set `state: approved`, commit both) and `/implementation-author <feature>`. After a stop on uncommitted changes the block lists the files to commit and the same review command.
 
 **Example.**
 
 ```
 You: /design-review bulk-price-import
-     Reviewed commit: a1b2c3d. This is round 1. Write review-v1.claude.md and change nothing else.
-Claude: Wrote docs/design/bulk-price-import/review-v1.claude.md.
+Claude: Folder: docs/design/bulk-price-import. Wrote review-v1.claude.md (commit a1b2c3d, round 1).
   VERDICT: REVISE. Findings: 0 Critical, 2 High, 3 Medium, 1 Low.
+  Next: commit the review file, then in the authoring model run /design-reconcile.
+    git add -- 'docs/design/bulk-price-import/review-v1.claude.md'
+    git commit -m 'design(bulk-price-import): review v1 by claude'
+    /design-reconcile bulk-price-import
 ```
 
-**Pairs with.** [`design-author`](#design-author) writes the first proposal and [`design-reconcile`](#design-reconcile) answers this review; [`impl-review`](#impl-review) is the matching review for the code. [`plan-eng-review`](#plan-eng-review) is different: it reviews a written implementation plan (a plan-mode draft or a file under `docs/plans/`) and splices its report into that plan, while this skill reviews a proposal under `docs/design/` and writes a separate review file. [`pr-review`](#pr-review) reviews a Bitbucket pull request and posts a comment on it.
+**Pairs with.** [`design-author`](#design-author) writes the first proposal and [`design-reconcile`](#design-reconcile) answers this review; [`implementation-review`](#implementation-review) is the matching review for the code. [`plan-eng-review`](#plan-eng-review) is different: it reviews a written implementation plan (a plan-mode draft or a file under `docs/plans/`) and splices its report into that plan, while this skill reviews a proposal under `docs/design/` and writes a separate review file. [`pr-review`](#pr-review) reviews a Bitbucket pull request and posts a comment on it.
 
 **Install.**
 
@@ -524,7 +529,7 @@ Folders: see [`design-author`](#design-author).
 
 **Requirements.** A `review-vN.<model>.md` for the current proposal version in `docs/design/<feature>/`; without one the skill stops and says so (a run that records your answers to open items needs no new review file). Run it with the model that authored the proposal.
 
-**How to run.** `/design-reconcile <feature>`, for example `/design-reconcile bulk-price-import`, or a plain sentence such as "reconcile the review for bulk-price-import". The frontmatter declares only `name` and `description`, with no `allowed-tools` or `disallowed-tools`, so the same file works in Claude Code and in Antigravity.
+**How to run.** `/design-reconcile <feature>`, for example `/design-reconcile bulk-price-import`, or `/design-reconcile` alone, or a plain sentence such as "reconcile the review for bulk-price-import". Without a slug it uses the only folder under `docs/design/`, or else the folder whose name is part of the current branch name, and asks when more than one fits or none does. To answer open items, put one line per item after the command, such as `R1-04: <your answer>`. The frontmatter declares only `name` and `description`, with no `allowed-tools` or `disallowed-tools`, so the same file works in Claude Code and in Antigravity.
 
 **Use it for.** Turning the findings of a design review into one recorded decision per finding and a revised proposal with a clean delta for the next review round.
 
@@ -532,19 +537,23 @@ Folders: see [`design-author`](#design-author).
 
 **What it does not do.** Approve the design: it never sets `state: approved` and never creates `proposal-approved.md`. Rewrite earlier rounds of `decision-log.md` (it only appends). Edit `proposal-vN.md` or any review file. Make improvements to the proposal that no finding requires. Change source code. Accept "not applicable" or "by design" without a reference as a rationale.
 
-**What it produces.** A `## Round <N>` section appended to `decision-log.md` (a table of ID, severity, type, disposition, rationale and change, then "Needs human decision", "Needs evidence" and "Deferred preferences"), `proposal-v<N+1>.md`, and `status.yaml` with `proposal_version: <N+1>`, `rounds: <N>`, and `state`: `reconciling` when a decision or evidence is still open, or when `rounds` is 2 or more and any review of that round has a verdict other than `ACCEPT` (it then recommends that a person decide the remaining items instead of running another round), and `in-review` otherwise, when every finding is settled and a second review should run. It commits with `design(<feature>): reconcile round <N>` when you authorised commits in the session, and otherwise tells you to commit before the next review.
+**What it produces.** A `## Round <N>` section appended to `decision-log.md` (a table of ID, severity, type, disposition, rationale and change, then "Needs human decision", "Needs evidence" and "Deferred preferences"), `proposal-v<N+1>.md`, and `status.yaml` with `proposal_version: <N+1>`, `rounds: <N>`, and `state`: `reconciling` when a decision or evidence is still open, or when `rounds` is 2 or more and any review of that round has a verdict other than `ACCEPT` (it then recommends that a person decide the remaining items instead of running another round), and `in-review` otherwise, when every finding is settled and a second review should run. It commits the files it wrote with `design(<feature>): reconcile round <N>` (`design(<feature>): reconcile round <N> answers` for a run that records your answers) unless the command says "do not commit", staging each file by its path and never retrying a failed commit with `--no-verify`. The reply ends with a `Next:` block chosen in this order: no review of the current version, `/design-review <feature>` in the reviewing model; an open item, `/design-reconcile <feature>` followed by one line per item for your answer; round 2 or later without `ACCEPT`, approval by hand (with a commit) and then `/implementation-author <feature>`, also when the skill stopped for having no review of the current version; `in-review`, `/design-review <feature>` in the reviewing model.
 
 **Example.**
 
 ```
 You: /design-reconcile bulk-price-import
-Claude: Appended round 1 to docs/design/bulk-price-import/decision-log.md and wrote proposal-v2.md.
+Claude: Folder: docs/design/bulk-price-import. Appended round 1 to decision-log.md, wrote
+  proposal-v2.md, and committed them with status.yaml as "design(bulk-price-import): reconcile round 1".
   Dispositions: 3 ACCEPT, 1 PARTIAL, 1 REJECT, 1 NEEDS-EVIDENCE.
   Needs evidence: R1-04, a timing of the 50k-row apply in one transaction (platform team).
-  status.yaml: state reconciling. Next: run /design-reconcile again with that evidence.
+  status.yaml: state reconciling.
+  Next: in the authoring model, run this with your answer:
+    /design-reconcile bulk-price-import
+    R1-04: <your answer>
 ```
 
-**Pairs with.** [`design-review`](#design-review) writes the review this skill answers and runs again on the revised proposal; [`design-author`](#design-author) writes the first proposal; [`impl-author`](#impl-author) starts once a person saves `proposal-approved.md`. [`anti-sycophancy`](#anti-sycophancy) is different: it pushes back on an idea in conversation when there is no review file, while this skill answers a written review finding by finding and records each answer.
+**Pairs with.** [`design-review`](#design-review) writes the review this skill answers and runs again on the revised proposal; [`design-author`](#design-author) writes the first proposal; [`implementation-author`](#implementation-author) starts once a person saves `proposal-approved.md`. [`anti-sycophancy`](#anti-sycophancy) is different: it pushes back on an idea in conversation when there is no review file, while this skill answers a written review finding by finding and records each answer.
 
 **Install.**
 
@@ -558,82 +567,88 @@ Folders: see [`design-author`](#design-author).
 
 ---
 
-## `impl-author`
+## `implementation-author`
 
-**What it does.** Implements an approved design as the feature's only code writer. It requires `docs/design/<feature>/proposal-approved.md` and stops when that file does not exist; it never treats the highest-numbered `proposal-vN.md` as approved. When the `state` in `status.yaml` is neither `approved` nor `implementing`, it asks you to confirm that the design is approved. When the last round of `decision-log.md` lists "Needs human decision" or "Needs evidence" items that `proposal-approved.md` does not settle, it lists them and asks before writing code. On the first run it writes `implementation-plan.md`: the gate commands taken from `AGENTS.md`, `CLAUDE.md`, `package.json` or the build configuration (never invented), then small dependency-ordered phases, each with the design sections it implements, what it depends on, one checkbox per file naming the change or the test and the acceptance criterion it proves, and how the phase is rolled back, plus a "Not mapped" section for any design section or acceptance criterion that no task covers. It then builds one phase at a time: code and tests written together, the type-check, the linter and the tests the phase touches run, every failure fixed, and a task ticked `[x]` only when the gates pass. A gate that cannot run is reported as not run and its tasks stay unticked. It stops after each phase unless you asked for all phases. After an implementation review it works through the findings in the newest `impl-review-<short-sha>.<model>.md` (the one the prompt names, otherwise the one whose SHA comes latest in `git log` of the branch; when the SHA of any review file is not on the branch it asks which one to use) by type: it fixes `bug`, `missing` and `test-gap`; asks you about a `deviation` (it changes the code back to the design, or you update `proposal-approved.md`); removes `scope-creep` unless you decide to keep it and update `proposal-approved.md`; and does not fix a `design-gap` in code: it tells you that it goes back to the design cycle by hand (the corrected design is saved as the next `proposal-vN.md`, reviewed with `design-review`, and approved again).
+**What it does.** Implements an approved design as the feature's only code writer. It requires `docs/design/<feature>/proposal-approved.md` and stops when that file does not exist; it never treats the highest-numbered `proposal-vN.md` as approved. When the `state` in `status.yaml` is neither `approved` nor `implementing`, it asks you to confirm that the design is approved. When the last round of `decision-log.md` lists "Needs human decision" or "Needs evidence" items that `proposal-approved.md` does not settle, it lists them and asks before writing code. On the first run it writes `implementation-plan.md`: the gate commands taken from `AGENTS.md`, `CLAUDE.md`, `package.json` or the build configuration (never invented), then small dependency-ordered phases, each with the design sections it implements, what it depends on, one checkbox per file naming the change or the test and the acceptance criterion it proves, and how the phase is rolled back, plus a "Not mapped" section for any design section or acceptance criterion that no task covers. It then builds one phase at a time: code and tests written together, the type-check, the linter and the tests the phase touches run, every failure fixed, and a task ticked `[x]` only when the gates pass. A gate that cannot run is reported as not run and its tasks stay unticked. It stops after each phase unless you asked for all phases. After an implementation review it works through the findings in the newest `implementation-review-<short-sha>.<model>.md` (the one the prompt names, otherwise the one whose SHA comes latest in `git log` of the branch; when the SHA of any review file is not on the branch it asks which one to use) by type: it fixes `bug`, `missing` and `test-gap`; asks you about a `deviation` (it changes the code back to the design, or you update `proposal-approved.md`); removes `scope-creep` unless you decide to keep it and update `proposal-approved.md`; and does not fix a `design-gap` in code: it tells you that it goes back to the design cycle by hand (the corrected design is saved as the next `proposal-vN.md`, reviewed with `design-review`, and approved again).
 
-**Requirements.** `proposal-approved.md`, saved by a person, and `brief.md` for the acceptance criteria, in `docs/design/<feature>/`. A feature branch: on the base branch it asks before changing code.
+**Requirements.** `proposal-approved.md`, saved by a person, and `brief.md` for the acceptance criteria, in `docs/design/<feature>/`. A feature branch: on the base branch it asks before changing code, and there it commits only when the command says so.
 
-**How to run.** `/impl-author <feature>`, for example `/impl-author bulk-price-import`, or a plain sentence such as "implement the approved design for bulk-price-import". The frontmatter declares only `name` and `description`, with no `allowed-tools` or `disallowed-tools`, so the same file works in Claude Code and in Antigravity.
+**How to run.** `/implementation-author <feature>`, for example `/implementation-author bulk-price-import`, or `/implementation-author` alone, or a plain sentence such as "implement the approved design for bulk-price-import". The same command writes the plan, builds the next phase, and works through the newest implementation review. Without a slug it uses the only folder under `docs/design/`, or else the folder whose name is part of the current branch name, and asks when more than one fits or none does. Add "run all phases" or "do not commit" only when you want them. The frontmatter declares only `name` and `description`, with no `allowed-tools` or `disallowed-tools`, so the same file works in Claude Code and in Antigravity.
 
 **Use it for.** Building an approved design phase by phase with each acceptance criterion proven by a test, and acting on the findings of an implementation review.
 
-**Triggers on phrases like.** "/impl-author bulk-price-import", "implement the approved design for <feature>", "continue the phases", "fix the findings of the implementation review".
+**Triggers on phrases like.** "/implementation-author bulk-price-import", "implement the approved design for <feature>", "continue the phases", "fix the findings of the implementation review".
 
 **What it does not do.** Create or edit `proposal-approved.md`, or set `state: approved`. Edit the brief, a proposal, a review file or the decision log: in the feature folder it writes only `implementation-plan.md` and `status.yaml`. Add a dependency, endpoint, table, flag or abstraction the design does not name. Run migrations against a real environment, deploy, or run anything else that touches a real environment. Redesign in code: when the code cannot follow the design it stops, names the design section, the obstacle and the options, and asks. It records no approval of a deviation itself; if you accept a different approach, you change `proposal-approved.md` first and it then builds what that file says.
 
-**What it produces.** `implementation-plan.md` (later runs tick its checkboxes, and add or change tasks only when `proposal-approved.md` has changed or an implementation review found something the plan lacks), the code and its tests phase by phase, and `state: implementing` in `status.yaml` when the first phase starts. It commits each finished phase when you authorised commits in the session, and otherwise tells you to commit before the implementation review. The reply lists the phases finished, each gate with its result, any open deviation or question, what is left, and the next step; once every phase is done, that is `impl-review` run by the model that did not write the code.
+**What it produces.** `implementation-plan.md` (later runs tick its checkboxes, and add or change tasks only when `proposal-approved.md` has changed or an implementation review found something the plan lacks), the code and its tests phase by phase, and `state: implementing` in `status.yaml` when the first phase starts. It commits each phase whose gates passed, with `implementation-plan.md` and `status.yaml`, unless the command says "do not commit", staging each file by its path and never retrying a failed commit with `--no-verify`. The reply lists the folder it used, the phases finished, each gate with its result, any open deviation or question, and what is left, and ends with a `Next:` block: `/implementation-author <feature>` while phases are left or a question waits for your answer, the command that makes a gate runnable when one could not run, the four hand steps for a `design-gap`, and `/implementation-review <feature>` in the reviewing model once every phase is done or the review findings are fixed.
 
 **Example.**
 
 ```
-You: /impl-author bulk-price-import
-Claude: Wrote docs/design/bulk-price-import/implementation-plan.md
+You: /implementation-author bulk-price-import
+Claude: Folder: docs/design/bulk-price-import. Wrote implementation-plan.md
   (4 phases, gates: pnpm typecheck / pnpm lint / pnpm test). state: implementing.
   Phase 1 (contracts and schema) finished: typecheck passed, lint passed, 6 tests passed.
-  Left: phases 2 to 4. Next: phase 2.
+  Committed phase 1. Left: phases 2 to 4.
+  Next: in the authoring model, run
+    /implementation-author bulk-price-import
 ```
 
-**Pairs with.** [`impl-review`](#impl-review) reviews the branch with the other model; a `design-gap` goes back to the design cycle by hand: you save the corrected design as the next `proposal-vN.md`, run [`design-review`](#design-review) on it and approve it again. [`execute-change`](#execute-change) is different: it runs an OpenSpec change in an OpenSpec-managed repository, while this skill implements `proposal-approved.md` from `docs/design/`. [`convert-plan-to-feature`](#convert-plan-to-feature) splits a plan into feature spec files and writes no code.
+**Pairs with.** [`implementation-review`](#implementation-review) reviews the branch with the other model; a `design-gap` goes back to the design cycle by hand: you save the corrected design as the next `proposal-vN.md`, run [`design-review`](#design-review) on it and approve it again. [`execute-change`](#execute-change) is different: it runs an OpenSpec change in an OpenSpec-managed repository, while this skill implements `proposal-approved.md` from `docs/design/`. [`convert-plan-to-feature`](#convert-plan-to-feature) splits a plan into feature spec files and writes no code.
 
 **Install.**
 
 ```
-npx skills add https://github.com/Mi9-LLC/agent-skills --skill impl-author --global -a claude-code -a antigravity
+npx skills add https://github.com/Mi9-LLC/agent-skills --skill implementation-author --global -a claude-code -a antigravity
 ```
 
 Folders: see [`design-author`](#design-author).
 
-**Full definition:** [`skills/impl-author/SKILL.md`](skills/impl-author/SKILL.md).
+**Full definition:** [`skills/implementation-author/SKILL.md`](skills/implementation-author/SKILL.md).
 
 ---
 
-## `impl-review`
+## `implementation-review`
 
-**What it does.** Independent review of a branch against the approved design, by a model that did not write the code (or in CI). It reads `proposal-approved.md` (and stops when that file does not exist), `brief.md` for the acceptance criteria, `AGENTS.md` for project conventions, and the diff against the base branch (`git diff <base>...HEAD`, base `main` unless the prompt names another), reading whole changed files and their callers where the diff alone is not enough. It may read `decision-log.md` to understand the design, but does not re-argue the decisions recorded there. It walks the design section by section (Conforms, Deviates, Missing), looks for additions the design does not call for, checks that each failure mode the design lists is handled in code, checks tenant scope, input validation, authorization and secrets handling in the diff, looks for correctness bugs and migration problems, checks that each acceptance criterion has a test that would fail if the behavior broke, and then checks observability and the `AGENTS.md` conventions. Each finding `I-nn` has a severity, a type (`bug`, `deviation`, `missing`, `scope-creep`, `test-gap`, `design-gap`), a `path:line` it opened to confirm (for a `missing` finding, the place where the item belongs or the line of `proposal-approved.md` that requires it), the problem, a concrete consequence and the smallest fix. It may run the type-check, the linter and the test suite and reports their results. The last line is `VERDICT:` with `BLOCK` (any Critical finding, a `design-gap` of High or above, or failing type-check or tests), `REVISE` (no `BLOCK` condition holds, and the review has at least one of: a High finding, an acceptance criterion with Missing coverage, an unapproved `deviation`) or `ACCEPT` (no `BLOCK` or `REVISE` condition holds, and only Medium and Low findings remain).
+**What it does.** Independent review of a branch against the approved design, by a model that did not write the code (or in CI). It reads `proposal-approved.md` (and stops when that file does not exist), `brief.md` for the acceptance criteria, `AGENTS.md` for project conventions, and the diff against the base branch (`git diff <base>...HEAD`, base `main` unless the prompt names another), reading whole changed files and their callers where the diff alone is not enough. It may read `decision-log.md` to understand the design, but does not re-argue the decisions recorded there. It walks the design section by section (Conforms, Deviates, Missing), looks for additions the design does not call for, checks that each failure mode the design lists is handled in code, checks tenant scope, input validation, authorization and secrets handling in the diff, looks for correctness bugs and migration problems, checks that each acceptance criterion has a test that would fail if the behavior broke, and then checks observability and the `AGENTS.md` conventions. Each finding `I-nn` has a severity, a type (`bug`, `deviation`, `missing`, `scope-creep`, `test-gap`, `design-gap`), a `path:line` it opened to confirm (for a `missing` finding, the place where the item belongs or the line of `proposal-approved.md` that requires it), the problem, a concrete consequence and the smallest fix. It runs the repository's type-check, lint and test commands (taken from `AGENTS.md`, `CLAUDE.md`, `package.json` or the build configuration) unless the prompt says "do not run checks" (all three) or "do not run tests" (only the tests), and reports each result; it never runs a command that writes files, such as a lint script with `--fix` or a formatter, and reports one as not run. The last line is `VERDICT:` with `BLOCK` (any Critical finding, a `design-gap` of High or above, or failing type-check or tests), `REVISE` (no `BLOCK` condition holds, and the review has at least one of: a High finding, an acceptance criterion with Missing coverage, an unapproved `deviation`) or `ACCEPT` (no `BLOCK` or `REVISE` condition holds, and only Medium and Low findings remain).
 
-**Requirements.** `proposal-approved.md` and `brief.md` in `docs/design/<feature>/`, and a branch with the feature's commits on top of a base branch.
+**Requirements.** `proposal-approved.md` and `brief.md` in `docs/design/<feature>/`, and a branch with the feature's commits on top of a base branch. Nothing uncommitted: before it reads the diff the skill runs `git status --porcelain` and stops, writing nothing, when any change is uncommitted apart from untracked review files in the feature folder (files `.gitignore` excludes do not count). In stdout mode only changes to tracked files stop it, and it then prints the reason and `VERDICT: BLOCK` as the last line.
 
-**How to run.** `/impl-review <feature>`, for example `/impl-review bulk-price-import`, or a plain sentence such as "review the branch against the approved design for bulk-price-import". The frontmatter declares only `name` and `description`, with no `allowed-tools` or `disallowed-tools`, so the same file works in Claude Code and in Antigravity. Read-only is therefore kept by the skill's instructions and by running it on a clean checkout or a separate worktree, not by a tool restriction.
+**How to run.** `/implementation-review <feature>`, for example `/implementation-review bulk-price-import`, or `/implementation-review` alone, or a plain sentence such as "review the branch against the approved design for bulk-price-import". Without a slug it uses the only folder under `docs/design/`, or else the folder whose name is part of the current branch name, and asks when more than one fits or none does. Add a base branch only when it is not `main`. The frontmatter declares only `name` and `description`, with no `allowed-tools` or `disallowed-tools`, so the same file works in Claude Code and in Antigravity. Read-only is therefore kept by the skill's instructions and by running it on a clean checkout or a separate worktree, not by a tool restriction.
 
 **Use it for.** Checking a feature branch against its approved design before merging, run by the model that did not write the code, or in CI with the review printed for a pull request comment.
 
-**Triggers on phrases like.** "/impl-review bulk-price-import", "review the branch against the approved design", "check implementation conformance".
+**Triggers on phrases like.** "/implementation-review bulk-price-import", "review the branch against the approved design", "check implementation conformance".
 
 **What it does not do.** Fix anything: no edits to source, tests or design documents, and no commits. Run migrations, deployments or anything that touches a real environment. Cite a line from memory of the diff. Let pre-existing problems change the verdict: at most five go under "Out of scope observations". Propose a redesign for a `design-gap`: it describes the problem and sends it back to the design cycle. Raise style points a linter would catch.
 
-**What it produces.** `docs/design/<feature>/impl-review-<short-sha>.<model>.md`, where `<short-sha>` is `git rev-parse --short HEAD`: a header (reviewer, commit and base, design, checks run), a summary, a conformance table per design section, the findings, an acceptance-criteria coverage table (Covered, Weak, Missing), out-of-scope observations, and the `VERDICT:` line. In CI, or when told to, it prints the same review to stdout and writes no file; the review is then the whole reply, with nothing after the `VERDICT:` line. Otherwise the chat reply gives the file path, the verdict and the count of findings by severity.
+**What it produces.** `docs/design/<feature>/implementation-review-<short-sha>.<model>.md`, where `<short-sha>` is `git rev-parse --short HEAD`: a header (reviewer, commit and base, design, checks run), a summary, a conformance table per design section, the findings, an acceptance-criteria coverage table (Covered, Weak, Missing), out-of-scope observations, and the `VERDICT:` line. In CI, or when told to, it prints the same review to stdout and writes no file; the review is then the whole reply, with nothing after the `VERDICT:` line. Otherwise the chat reply gives the folder it used, the file path, the verdict and the count of findings by severity, and ends with a `Next:` block: the `git add` and `git commit` lines for the review file, then `/implementation-author <feature>` in the authoring model after `REVISE` or `BLOCK` (the four hand steps for a `design-gap`), or "open the pull request" after `ACCEPT`.
 
 **Example.**
 
 ```
-You: /impl-review bulk-price-import
-     Base branch: main. Run the type-check and the tests. Write the review file and change nothing else.
-Claude: Wrote docs/design/bulk-price-import/impl-review-9f3e2b1.claude.md.
-  VERDICT: REVISE. Findings: 0 Critical, 1 High, 2 Medium. Checks: typecheck passed, tests passed.
+You: /implementation-review bulk-price-import
+Claude: Folder: docs/design/bulk-price-import. Wrote implementation-review-9f3e2b1.claude.md (base main).
+  VERDICT: REVISE. Findings: 0 Critical, 1 High, 2 Medium.
+  Checks: typecheck passed, lint passed, tests passed.
+  Next: commit the review file, then in the authoring model run /implementation-author.
+    git add -- 'docs/design/bulk-price-import/implementation-review-9f3e2b1.claude.md'
+    git commit -m 'design(bulk-price-import): implementation review 9f3e2b1 by claude'
+    /implementation-author bulk-price-import
 ```
 
-**Pairs with.** [`impl-author`](#impl-author) writes the code and acts on this review's findings; [`design-review`](#design-review) is the matching review for the proposal. [`pr-review`](#pr-review) is different: it reviews a Bitbucket pull request and posts a comment, while this skill writes a file (or prints to stdout) and posts nothing. [`verify-implementation`](#verify-implementation) is different too: it verifies one's own finished work and fixes what it finds, while this skill is run by a model that did not write the code and fixes nothing.
+**Pairs with.** [`implementation-author`](#implementation-author) writes the code and acts on this review's findings; [`design-review`](#design-review) is the matching review for the proposal. [`pr-review`](#pr-review) is different: it reviews a Bitbucket pull request and posts a comment, while this skill writes a file (or prints to stdout) and posts nothing. [`verify-implementation`](#verify-implementation) is different too: it verifies one's own finished work and fixes what it finds, while this skill is run by a model that did not write the code and fixes nothing.
 
 **Install.**
 
 ```
-npx skills add https://github.com/Mi9-LLC/agent-skills --skill impl-review --global -a claude-code -a antigravity
+npx skills add https://github.com/Mi9-LLC/agent-skills --skill implementation-review --global -a claude-code -a antigravity
 ```
 
 Folders: see [`design-author`](#design-author).
 
-**Full definition:** [`skills/impl-review/SKILL.md`](skills/impl-review/SKILL.md).
+**Full definition:** [`skills/implementation-review/SKILL.md`](skills/implementation-review/SKILL.md).
 
 ---
 

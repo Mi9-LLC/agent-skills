@@ -1,5 +1,5 @@
 ---
-name: impl-author
+name: implementation-author
 description: >-
   Implement an approved design as the feature's only code writer. Requires
   docs/design/<feature>/proposal-approved.md, writes implementation-plan.md with
@@ -8,11 +8,11 @@ description: >-
   stops to ask when the code cannot follow the design. Never approves a design
   and never implements a draft proposal. Use when proposal-approved.md exists
   and the user asks to implement the approved design, continue its phases or fix
-  the findings of an implementation review, such as "/impl-author
+  the findings of an implementation review, such as "/implementation-author
   bulk-price-import" or "implement the approved design for <feature>". Do NOT
   use without an approved design, to run an OpenSpec change (execute-change), to
   split a plan into feature spec files (convert-plan-to-feature), or to review
-  the code (impl-review).
+  the code (implementation-review).
 ---
 # Implementation author
 
@@ -22,7 +22,10 @@ each acceptance criterion with a test.
 
 ## Inputs
 
-- Feature slug: given in the invocation. If absent, ask for it. Folder: `docs/design/<feature>/`.
+- Feature slug: given in the invocation. If absent, use the only folder under `docs/design/`, or
+  else the folder whose name is part of the current branch name (`git rev-parse --abbrev-ref
+  HEAD`). If more than one folder fits, or none, list the folders and ask. Name the folder you
+  used in the reply. Folder: `docs/design/<feature>/`.
 - `proposal-approved.md` in that folder. If it does not exist, stop: there is no approved
   design to implement. Do not treat the highest-numbered `proposal-vN.md` as approved.
 - `status.yaml`. If its `state` is neither `approved` nor `implementing`, say what it is and ask
@@ -34,7 +37,7 @@ each acceptance criterion with a test.
 - `AGENTS.md` at the repo root (and `CLAUDE.md` if the repo has one) for conventions and the
   gate commands. Use `package.json` or the build configuration when those files do not name
   the commands.
-- On a later run: `implementation-plan.md` and the newest `impl-review-<short-sha>.<model>.md`,
+- On a later run: `implementation-plan.md` and the newest `implementation-review-<short-sha>.<model>.md`,
   if they exist. The newest review is the one the invocation names; otherwise, of the review
   files in the folder, the one whose `<short-sha>` comes latest in `git log` of the branch (the
   file names give no order). If the invocation names none and the `<short-sha>` of any review
@@ -50,6 +53,7 @@ each acceptance criterion with a test.
 - Build only what the design calls for. Add no dependency, endpoint, table, flag, or
   abstraction the design does not name. The reviewer reports each one as scope creep.
 - Work on a feature branch. If the current branch is the base branch, ask before changing code.
+  If the user agrees to changes there, do not commit unless the invocation says to.
 - Do not run migrations against a real environment, do not deploy, and do not run anything else
   that touches a real environment.
 - When the code cannot follow the design, stop. Name the design section, the obstacle, and the
@@ -102,7 +106,7 @@ every one is covered.>
 
 ## After an implementation review
 
-When the feature folder has an `impl-review-<short-sha>.<model>.md` file, work through the
+When the feature folder has an `implementation-review-<short-sha>.<model>.md` file, work through the
 findings of the newest one (see "Inputs") by type:
 
 - `bug`, `missing`, `test-gap`: fix them.
@@ -120,10 +124,28 @@ Do not edit the review file. The reviewer runs again on the new commit.
 
 1. Set `state: implementing` in `status.yaml` when the first phase starts. Change no other
    field.
-2. If the user has authorised commits in this session, commit each finished phase, following
-   the repository's commit message rules. Otherwise tell them to commit before the
-   implementation review.
-3. Reply with the phases finished, each gate with its result, any open deviation or unanswered
-   question, what is left, and the next step. When every phase is done, the next step is
-   `impl-review`, run by the model that did not write the code. Do not paste the plan or the
-   code into the chat.
+2. Commit each phase whose gates passed, and the fixes for review findings once their gates
+   pass, together with `implementation-plan.md` and `status.yaml`, unless the invocation says
+   not to commit (on the base branch, see "Hard rules"). Running this skill is the request to
+   commit. Stage only the files this run wrote, each by its path (`git add -- '<path>'`), never
+   `git add -A` or `git add .`. Follow the repository's commit message rules and let its hooks
+   run. If the commit fails, report the error and leave the files uncommitted; never retry with
+   `--no-verify`.
+3. Reply with the folder you used, the phases finished, each gate with its result, any open
+   deviation or unanswered question, and what is left. Do not paste the plan or the code into
+   the chat.
+4. End the reply with a line that starts `Next:` and says who runs the next step (the reviewing
+   model, the authoring model, or the user by hand), then the exact commands in one code block,
+   with the feature slug filled in. Write nothing after the code block. When you run as a
+   subagent, leave it out. When a commit did not happen, the block starts with the commit lines
+   for the files this run wrote. Use the row that matches how this run ended:
+
+   | How the run ended | `Next:` |
+   | --- | --- |
+   | Stopped: no `proposal-approved.md` | the user approves by hand (saves the accepted version as `proposal-approved.md`, sets `state: approved` in `status.yaml`, and commits both), then runs `/implementation-author <feature>` again |
+   | Stopped to ask which folder | `/implementation-author` followed by the slug of the folder the user picks |
+   | Stopped to ask (no approved state, unsettled decision-log items, which review to use, an obstacle, a deviation) | in the authoring model: `/implementation-author <feature>`, followed by a line for the user's answer |
+   | A `design-gap` finding | the four steps the user does by hand: save the corrected design as the next `proposal-vN.md` with an entry in `decision-log.md`; set `proposal_version` and `state: drafted` in `status.yaml` and commit; run `/design-review <feature>` in the reviewing model (and `/design-reconcile <feature>` when the verdict is not `ACCEPT`); approve the result as `proposal-approved.md`, set `state: approved` and commit both, and run `/implementation-author <feature>` |
+   | A gate could not run | the command that makes it runnable, when you know it, then `/implementation-author <feature>` |
+   | Phases left | in the authoring model: `/implementation-author <feature>` |
+   | Every phase done, or the review findings fixed | in the reviewing model: `/implementation-review <feature>` |

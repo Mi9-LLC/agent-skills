@@ -12,7 +12,7 @@ description: >-
   proposal for <feature>". Do NOT use for an open design interview with no
   design folder (new-feature), to revise a proposal after a review
   (design-reconcile), to review a proposal (design-review), or to write the code
-  (impl-author).
+  (implementation-author).
 ---
 # Design author
 
@@ -22,7 +22,11 @@ and make every claim checkable.
 
 ## Inputs
 
-- Feature slug: given in the invocation. If absent, ask for it. Folder: `docs/design/<feature>/`.
+- Feature slug: given in the invocation. If absent, use the only folder under `docs/design/` that
+  has a `brief.md` and no `proposal-v1.md`. If more than one folder fits, or none, list the
+  folders and ask. Never pick a folder that already has a `proposal-v1.md`: writing there would
+  overwrite a proposal that may be under review. Name the folder you used in the reply. Folder:
+  `docs/design/<feature>/`.
 - `brief.md` in that folder: problem, goals, non-goals, constraints, acceptance criteria.
 - `AGENTS.md` at the repo root, and the code paths the brief names.
 
@@ -89,8 +93,22 @@ Use these sections, in this order. Number them; the reviewer cites section numbe
    rounds: 0
    ```
 
-2. The review must run against a committed proposal. If the user has authorised commits in
-   this session, commit with `design(<feature>): proposal v1`. Otherwise tell them to commit
-   before starting the review.
-3. Reply with the path, the top three risks you see in your own design, and the open questions
-   that need a human answer. Do not paste the proposal into the chat.
+2. The review must run against a committed proposal. Commit `proposal-v1.md`, `status.yaml`, and
+   `brief.md` when you wrote it or it is not committed yet, with `design(<feature>): proposal v1`, unless the invocation
+   says not to commit. Running this skill is the request to commit. Stage only these files, each
+   by its path (`git add -- '<path>'`), never `git add -A` or `git add .`.
+   Follow the repository's commit message rules and let its hooks run. If the commit fails,
+   report the error and leave the files uncommitted; never retry with `--no-verify`.
+3. Reply with the folder you used, the path, the top three risks you see in your own design, and
+   the open questions that need a human answer. Do not paste the proposal into the chat.
+4. End the reply with a line that starts `Next:` and says who runs the next step (the reviewing
+   model, the authoring model, or the user by hand), then the exact commands in one code block,
+   with the feature slug filled in. Write nothing after the code block. When you run as a
+   subagent, leave it out. Use the row that matches how this run ended:
+
+   | How the run ended | `Next:` |
+   | --- | --- |
+   | Proposal committed | in the reviewing model: `/design-review <feature>` |
+   | Not committed (the invocation said not to, or the commit failed) | the user commits the files you list (`git add -- '<path>'` for each, then `git commit -m 'design(<feature>): proposal v1'`), then runs `/design-review <feature>` in the reviewing model |
+   | Stopped to ask which folder | `/design-author` followed by the slug of the folder the user picks |
+   | Stopped because the brief is incomplete | in the authoring model: `/design-author <feature>`, followed by the user's answers to your questions |

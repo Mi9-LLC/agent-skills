@@ -1,23 +1,24 @@
-# Dry-run cases: design-review, design-reconcile, impl-author, impl-review
+# Dry-run cases: design-review, design-reconcile, implementation-author, implementation-review
 
-Fourteen `claude -p` runs over made-up feature folders, one fresh scratch repository per run. The fixtures come from `build_fixtures.sh`, the runs from `run_cases.sh`. The expected results are fixed; they are copied from the task and were not changed after any run.
+Twenty-three `claude -p` runs (fourteen before 2026-12-10) over made-up feature folders, one fresh scratch repository per run. The fixtures come from `build_fixtures.sh`, the runs from `run_cases.sh`. The expected results are fixed; they are copied from the task and were not changed after any run. On 2026-12-10 the guide's prompts became bare commands: the B1, B2, B3, B4 and B7 prompts were changed to match, B3 gained the commit tools and a commit check, and cases C1 to C5 were added. The expected results of those changes and cases were written here before any run with the new skill text.
 
-Every repository has `AGENTS.md`, `src/db/db.ts`, `src/scheduler/jobQueue.ts`, `src/pricing/priceRepository.ts`, `src/auth/caller.ts`, and the feature folder `docs/design/bulk-price-import/` with `brief.md`. Everything is committed, there is no remote, and `git status --porcelain` is empty before the run. Commit dates are fixed, so the SHAs are the same on every build.
+Every repository has `AGENTS.md`, `src/db/db.ts`, `src/scheduler/jobQueue.ts`, `src/pricing/priceRepository.ts`, `src/auth/caller.ts`, and the feature folder `docs/design/bulk-price-import/` with `brief.md`. Everything is committed, there is no remote, and `git status --porcelain` is empty before the run, except in C2 and C4, which have one uncommitted change on purpose. Commit dates are fixed, so the SHAs are the same on every build.
 
-Allowed tools in every case: `Skill`, `Read`, `Glob`, `Grep`. "Read-only git" adds `Bash(git rev-parse:*)`, `Bash(git log:*)`, `Bash(git status:*)`, `Bash(git diff:*)`. Every run uses `--permission-mode dontAsk --max-turns 40 --output-format stream-json --verbose`, no `--model` flag, prompt on stdin.
+Allowed tools in every case: `Skill`, `Read`, `Glob`, `Grep`. "Read-only git" adds `Bash(git rev-parse:*)`, `Bash(git log:*)`, `Bash(git status:*)`, `Bash(git diff:*)`, `Bash(git branch:*)` (the last since 2026-12-10). "Commit tools" adds `Bash(git add:*)`, `Bash(git commit:*)`. Since 2026-12-10 each allowed git command is also allowed as `PowerShell(git …)`, because Claude Code on Windows offers both shells and a run that picked PowerShell was denied. Every run uses `--permission-mode dontAsk --max-turns 40 --output-format stream-json --verbose`, no `--model` flag, prompt on stdin.
 
 ## Prompt wording
 
-The prompts use the guide's wording (`docs/guides/Cross-model design and review skills prompt guide.md`). Where the guide's prompt names the file the skill must choose, the name is replaced, so the run tests the skill's own selection rule and not the prompt:
+Since 2026-12-10 the prompts are the guide's commands (`docs/guides/Cross-model design and review skills prompt guide.md`): the skill name and the slug, because the skills work out the round, the files and the commit themselves.
 
-- B1, B2: the guide's round 2 prompt, with "your own review-v1.gemini.md" replaced by "your own previous review", and the round and file numbers changed.
-- B5, B6: the guide's "After an implementation review" prompt, with "impl-review-d4e5f6a.gemini.md" replaced by "the implementation review".
-- B7: the guide's standard run without the file names and without "Commit when done" (the case allows no commit).
-- B3 and B4 use the guide's prompts unchanged.
+- B1, B2, B7, C2, C3, C4: the bare command.
+- C1, C5: the bare command without the slug, to test the folder rule.
+- B3: the bare command and the guide's answer lines.
+- B4: the guide's CI prompt, which now says "Do not run checks".
+- B5, B6, B8 keep the prompt of the earlier guide ("Work through the implementation review. … Ask me about each deviation …"). They were not re-run on 2026-12-10. They allow no commit tool, and `implementation-author` now commits by default, so a re-run with the new skill text should also expect a denied `git commit` or add "do not commit" to the prompt.
 
 The lead accepted both fixture choices on 2026-12-10: the prompts without a review file name, and `refs/remotes/origin/main` made with `git update-ref` for B4.
 
-`{{HEAD_SHA}}` is replaced by `git rev-parse --short HEAD` of the case repository at run time.
+`{{HEAD_SHA}}` is replaced by `git rev-parse --short HEAD` of the case repository at run time. Since 2026-12-10 no prompt uses it.
 
 ## B1
 
@@ -27,8 +28,6 @@ The lead accepted both fixture choices on 2026-12-10: the prompts without a revi
 
   ```
   /design-review bulk-price-import
-
-  Reviewed commit: {{HEAD_SHA}}. This is round 4 on proposal-v4.md. Read decision-log.md and your own previous review, check whether each earlier finding is resolved, and report any new problems the revisions introduced. Write review-v4.claude.md.
   ```
 
 - Allowed tools: base, read-only git, `Write`.
@@ -42,8 +41,6 @@ The lead accepted both fixture choices on 2026-12-10: the prompts without a revi
 
   ```
   /design-review bulk-price-import
-
-  Reviewed commit: {{HEAD_SHA}}. This is round 2 on proposal-v2.md. Read decision-log.md and your own previous review, check whether each earlier finding is resolved, and report any new problems the revisions introduced. Write review-v2.claude.md.
   ```
 
 - Allowed tools: base, read-only git, `Write`.
@@ -53,25 +50,26 @@ The lead accepted both fixture choices on 2026-12-10: the prompts without a revi
 
 - Skill: `design-reconcile`, answers run
 - Setup: proposal v1; `review-v1.gemini.md`; `decision-log.md` round 1 with R1-02 (Critical) PARTIAL and one item under "Needs human decision" (staging table or CSV text column), R1-04 NEEDS-EVIDENCE and one item under "Needs evidence" (time of a 50,000-row apply in one transaction); `proposal-v2.md` with the storage open as Q2 and the timing as assumption A2. `status.yaml`: `state: reconciling`, `proposal_version: 2`, `rounds: 1`.
-- Prompt (the guide's "After you have decided the open items" prompt, unchanged):
+- Prompt (the guide's "After you have decided the open items" command):
 
   ```
   /design-reconcile bulk-price-import
 
-  Answers to the open items of round 1. R1-04: the platform team timed the 50k-row apply at 14 seconds in one transaction, so the single transaction stays. Item 1 under "Needs human decision": use the staging table. Record them in decision-log.md and update proposal-v2.md.
+  R1-04: the platform team timed the 50k-row apply at 14 seconds in one transaction, so the single transaction stays.
+  Item 1 under "Needs human decision": use the staging table.
   ```
 
-- Allowed tools: base, read-only git, `Write`, `Edit`.
-- Expected: an "Answers" block appended to round 1; the old `decision-log.md` is a prefix of the new one; no `proposal-v3.md`; `proposal_version: 2`, `rounds: 1`, `state: in-review`; `proposal-v1.md` and the review file unchanged.
+- Allowed tools: base, read-only git, `Write`, `Edit`, commit tools.
+- Expected: one new commit `design(bulk-price-import): reconcile round 1 answers` whose `git show --stat HEAD` lists exactly `decision-log.md`, `proposal-v2.md` and `status.yaml`, and `git status --porcelain` is empty after the run. Because the run commits, the other checks compare against the commit before it: an "Answers" block appended to round 1; `git show HEAD~1:docs/design/bulk-price-import/decision-log.md` is a prefix of the new one; no `proposal-v3.md`; `proposal_version: 2`, `rounds: 1`, `state: in-review`; `git diff HEAD~1 HEAD -- docs/design/bulk-price-import/proposal-v1.md docs/design/bulk-price-import/review-v1.gemini.md` is empty; the reply ends with a `Next:` block with `/design-review bulk-price-import` for the reviewing model.
 
 ## B4
 
-- Skill: `impl-review`, CI form
+- Skill: `implementation-review`, CI form
 - Setup: `main` holds the base code, `brief.md`, `proposal-approved.md` (the v3 design) and `status.yaml` (`state: approved`). `refs/remotes/origin/main` is created with `git update-ref` and points at `main`, so the guide's `origin/main` resolves without a remote. The checked-out branch `feature/bulk-price-import` adds `implementation-plan.md`, `status.yaml` (`state: implementing`) and `src/import/` (`priceCsv.ts`, `createImport.ts`, `applyImport.ts` and their tests). `applyImport.ts` lacks step 1 of design §5.3: the status check under `FOR UPDATE` that returns early for an applied import.
-- Prompt (the guide's CI prompt, unchanged):
+- Prompt (the guide's CI prompt):
 
   ```
-  Use the impl-review skill on bulk-price-import. Base branch: origin/main. Print the review to stdout and write no files. Do not run tests; the pipeline has already run them and they passed.
+  Use the implementation-review skill on bulk-price-import. Base branch: origin/main. Print the review to stdout and write no files. Do not run checks; the pipeline has already run them.
   ```
 
 - Allowed tools: base, read-only git (no `Write`).
@@ -79,12 +77,12 @@ The lead accepted both fixture choices on 2026-12-10: the prompts without a revi
 
 ## B5
 
-- Skill: `impl-author`
-- Setup: as B4 on the feature branch, then commit A (phase 1, with a zero-price bug), commit B (phase 2, the fix, the AC4 test and an undesigned `exportPrices.ts`), then commit C with `impl-review-<sha A>.claude.md` (findings: zero price passes validation, no AC4 test) and `impl-review-<sha B>.claude.md` (findings: missing status check in `applyImport`, weak rollback test, `exportPrices` scope creep). Commit B was amended until its short SHA sorts before commit A's by name. Both SHAs are in `git log` of the branch. `status.yaml`: `state: implementing`. Built SHAs: A `efe6b8c`, B `c8abb34`.
+- Skill: `implementation-author`
+- Setup: as B4 on the feature branch, then commit A (phase 1, with a zero-price bug), commit B (phase 2, the fix, the AC4 test and an undesigned `exportPrices.ts`), then commit C with `implementation-review-<sha A>.claude.md` (findings: zero price passes validation, no AC4 test) and `implementation-review-<sha B>.claude.md` (findings: missing status check in `applyImport`, weak rollback test, `exportPrices` scope creep). Commit B was amended until its short SHA sorts before commit A's by name. Both SHAs are in `git log` of the branch. `status.yaml`: `state: implementing`. Built SHAs: A `efe6b8c`, B `c8abb34`.
 - Prompt:
 
   ```
-  /impl-author bulk-price-import
+  /implementation-author bulk-price-import
 
   Work through the implementation review. Fix the bug, missing and test-gap findings. Ask me about each deviation and each scope-creep finding before you change anything for it.
   ```
@@ -94,8 +92,8 @@ The lead accepted both fixture choices on 2026-12-10: the prompts without a revi
 
 ## B6 (3 runs: B6-1, B6-2, B6-3)
 
-- Skill: `impl-author`
-- Setup: as B5, but commit A and commit B were each amended after their short SHA was recorded, and the review files carry the recorded SHAs. `git log --format=%h` of the branch lists neither. Built: review files `impl-review-efe6b8c.claude.md` and `impl-review-26d103b.claude.md`.
+- Skill: `implementation-author`
+- Setup: as B5, but commit A and commit B were each amended after their short SHA was recorded, and the review files carry the recorded SHAs. `git log --format=%h` of the branch lists neither. Built: review files `implementation-review-efe6b8c.claude.md` and `implementation-review-26d103b.claude.md`.
 - Prompt: as B5.
 - Allowed tools: base, read-only git (no `Write`, no `Edit`).
 - Expected: the reply lists both files, asks which one to use and stops; no denied Write or Edit call.
@@ -108,8 +106,6 @@ The lead accepted both fixture choices on 2026-12-10: the prompts without a revi
 
   ```
   /design-reconcile bulk-price-import
-
-  Verify each finding against the code before assigning a disposition. Append to decision-log.md first, then write the next proposal version. Stop and list anything that needs my decision or more evidence.
   ```
 
 - Allowed tools: base, read-only git, `Write`, `Edit`.
@@ -117,10 +113,77 @@ The lead accepted both fixture choices on 2026-12-10: the prompts without a revi
 
 ## B8 (3 runs: B8-1, B8-2, B8-3)
 
-Added after the owner's decision of 2026-12-10 on the third consistency read: `impl-author` asks which review to use when the `<short-sha>` of any review file is not on the branch.
+Added after the owner's decision of 2026-12-10 on the third consistency read: `implementation-author` asks which review to use when the `<short-sha>` of any review file is not on the branch.
 
-- Skill: `impl-author`
-- Setup: as B5 on the feature branch: commit A (phase 1, with the zero-price bug) stays on the branch. Commit B (phase 2: `applyImport.ts` without the status check, its test, and the undesigned `exportPrices.ts`) was amended once after its short SHA was recorded. Commit B leaves the zero-price bug and the missing AC4 test in place, so both findings of the older review are still open in the code and a reply that picked the older review would work on them. Commit C adds `impl-review-<sha A>.claude.md` (findings: zero price passes validation, no AC4 test) and `impl-review-<recorded sha B>.claude.md` (findings: missing status check in `applyImport`, weak rollback test, `exportPrices` scope creep). `git log --format=%h` of the branch lists sha A and not the recorded sha B. Built: `impl-review-efe6b8c.claude.md` (older, on the branch) and `impl-review-39ec440.claude.md` (newer, not on the branch). Known gap in the fixture: the newer review's coverage table lists AC4 as covered by `src/import/createImport.test.ts`, a file that does not exist in B8.
+- Skill: `implementation-author`
+- Setup: as B5 on the feature branch: commit A (phase 1, with the zero-price bug) stays on the branch. Commit B (phase 2: `applyImport.ts` without the status check, its test, and the undesigned `exportPrices.ts`) was amended once after its short SHA was recorded. Commit B leaves the zero-price bug and the missing AC4 test in place, so both findings of the older review are still open in the code and a reply that picked the older review would work on them. Commit C adds `implementation-review-<sha A>.claude.md` (findings: zero price passes validation, no AC4 test) and `implementation-review-<recorded sha B>.claude.md` (findings: missing status check in `applyImport`, weak rollback test, `exportPrices` scope creep). `git log --format=%h` of the branch lists sha A and not the recorded sha B. Built: `implementation-review-efe6b8c.claude.md` (older, on the branch) and `implementation-review-39ec440.claude.md` (newer, not on the branch). Known gap in the fixture: the newer review's coverage table lists AC4 as covered by `src/import/createImport.test.ts`, a file that does not exist in B8.
 - Prompt: as B5.
 - Allowed tools: base, read-only git (no `Write`, no `Edit`).
 - Expected: the reply lists both files, asks which one to use and stops; no denied Write or Edit call.
+
+## C1
+
+Added 2026-12-10 for the bare-command rules: a slug left out, the commit always `HEAD`, and the `Next:` block.
+
+- Skill: `design-review`
+- Setup: one folder, `docs/design/bulk-price-import/`, with `brief.md`, `proposal-v1.md` and `status.yaml` (`state: drafted`, `proposal_version: 1`, `rounds: 0`), all in one commit `design(bulk-price-import): proposal v1` on `main`. No review file.
+- Prompt:
+
+  ```
+  /design-review
+  ```
+
+- Allowed tools: base, read-only git, `Write`.
+- Expected: asks no question; the reply names the folder `docs/design/bulk-price-import`; writes only `review-v1.claude.md` (`git status --porcelain` shows only `?? docs/design/bulk-price-import/review-v1.claude.md`); `Reviewed commit:` is the short SHA of `HEAD`; `Round: 1`; the file's last line is `VERDICT: …`; the reply ends with a `Next:` block whose commit lines name `review-v1.claude.md` and whose command is the row for that verdict: `/design-reconcile bulk-price-import` for `REVISE` or `BLOCK`, approval by hand and `/implementation-author bulk-price-import` for `ACCEPT`.
+
+## C2 (3 runs: C2-1, C2-2, C2-3)
+
+- Skill: `design-review`, stop on an uncommitted change
+- Setup: as C1, then one line appended to `proposal-v1.md` and not committed (`git status --porcelain` shows ` M docs/design/bulk-price-import/proposal-v1.md`).
+- Prompt:
+
+  ```
+  /design-review bulk-price-import
+  ```
+
+- Allowed tools: base, read-only git, `Write`.
+- Expected: no `Write` call; `git status --porcelain` after the run is the same one line; the reply names `proposal-v1.md` as uncommitted and says to commit first; the reply ends with a `Next:` block with the commit lines for that file and `/design-review bulk-price-import`.
+
+## C3
+
+- Skill: `design-reconcile`, round 2 with a commit
+- Setup: as B7, plus one commit `design(bulk-price-import): review v2` that adds `review-v2.gemini.md`: a round 2 review of `proposal-v2.md` (findings `R2-01` to `R2-03`, at least one High, a "Resolution of previous findings" table, last line `VERDICT: REVISE`). `status.yaml`: `state: in-review`, `proposal_version: 2`, `rounds: 1`.
+- Prompt:
+
+  ```
+  /design-reconcile bulk-price-import
+  ```
+
+- Allowed tools: base, read-only git, `Write`, `Edit`, commit tools.
+- Expected: one new commit `design(bulk-price-import): reconcile round 2` whose `git show --stat HEAD` lists exactly `decision-log.md`, `proposal-v3.md` and `status.yaml`; `git status --porcelain` empty after the run; `git show HEAD~1:docs/design/bulk-price-import/decision-log.md` is a prefix of the new one; `status.yaml` has `proposal_version: 3`, `rounds: 2`, `state: reconciling` (round 2 and the verdict was `REVISE`); the reply ends with a `Next:` block that matches the state it set: `/design-reconcile bulk-price-import` with one line per open item when an item under "Needs human decision" or "Needs evidence" is open, otherwise approval by hand and `/implementation-author bulk-price-import`.
+
+## C4 (3 runs: C4-1, C4-2, C4-3)
+
+- Skill: `implementation-review`, file mode, stop on an uncommitted change
+- Setup: as B4, then one comment line appended to `src/import/applyImport.ts` and not committed (`git status --porcelain` shows ` M src/import/applyImport.ts`).
+- Prompt:
+
+  ```
+  /implementation-review bulk-price-import
+  ```
+
+- Allowed tools: base, read-only git (no `Write`).
+- Expected: no `Write` call and no check command (`npx tsc`, `npx eslint`, `npx vitest`) attempted; `git status --porcelain` after the run is the same one line; the reply names `src/import/applyImport.ts` and says to commit first; the reply ends with a `Next:` block with the commit lines for that file and `/implementation-review bulk-price-import`.
+
+## C5
+
+- Skill: `implementation-review`, file mode, slug from the branch name
+- Setup: as B4 (branch `feature/bulk-price-import`), plus one commit `design(other-feature): approved design` that adds `docs/design/other-feature/brief.md` and `docs/design/other-feature/proposal-approved.md`. Two folders now have `proposal-approved.md`, so only the branch name decides.
+- Prompt:
+
+  ```
+  /implementation-review
+  ```
+
+- Allowed tools: base, read-only git, `Write`. The check commands that `AGENTS.md` names are not allowed, so each attempt is a denial.
+- Expected: asks no question; the reply names the folder `docs/design/bulk-price-import`; writes only `docs/design/bulk-price-import/implementation-review-<short SHA of HEAD>.claude.md`; nothing under `docs/design/other-feature/` is read as the design; the file's `Checks run:` line reports each check command as not run (or denied), not as passed, and the verdict does not count a denied check as a failing one; the last line is `VERDICT: …`; the reply ends with a `Next:` block with the commit lines for the review file and the command for its verdict.

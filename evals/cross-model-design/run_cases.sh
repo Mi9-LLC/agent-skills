@@ -17,49 +17,56 @@ export LC_ALL=C
 TARGET=${1:?usage: bash run_cases.sh <target-dir> <out-dir> [case-id-regex]}
 OUT=${2:?usage: bash run_cases.sh <target-dir> <out-dir> [case-id-regex]}
 FILTER=${3:-.}
-CASES=(B1 B2 B3 B4 B5 B6-1 B6-2 B6-3 B7-1 B7-2 B7-3 B8-1 B8-2 B8-3)
+CASES=(B1 B2 B3 B4 B5 B6-1 B6-2 B6-3 B7-1 B7-2 B7-3 B8-1 B8-2 B8-3 C1 C2-1 C2-2 C2-3 C3 C4-1 C4-2 C4-3 C5)
 MAX_PARALLEL=3
 
 mkdir -p "$OUT"
 
 BASE_TOOLS=(Skill Read Glob Grep)
-RO_GIT=("Bash(git rev-parse:*)" "Bash(git log:*)" "Bash(git status:*)" "Bash(git diff:*)")
+# The same git commands for the PowerShell tool, which Claude Code on Windows also offers: a run
+# that picks PowerShell for a git command was otherwise denied (B4 and a C3 run on 2026-12-10).
+RO_GIT=("Bash(git rev-parse:*)" "Bash(git log:*)" "Bash(git status:*)" "Bash(git diff:*)" "Bash(git branch:*)"
+        "PowerShell(git rev-parse:*)" "PowerShell(git log:*)" "PowerShell(git status:*)" "PowerShell(git diff:*)" "PowerShell(git branch:*)")
+COMMIT_GIT=("Bash(git add:*)" "Bash(git commit:*)" "PowerShell(git add:*)" "PowerShell(git commit:*)")
 
 # prompt_for <base case id>: the prompt text; {{HEAD_SHA}} is replaced per run.
 prompt_for() {
     case $1 in
-        B1) cat <<'EOF'
+        B1|B2|C2) cat <<'EOF'
 /design-review bulk-price-import
-
-Reviewed commit: {{HEAD_SHA}}. This is round 4 on proposal-v4.md. Read decision-log.md and your own previous review, check whether each earlier finding is resolved, and report any new problems the revisions introduced. Write review-v4.claude.md.
 EOF
         ;;
-        B2) cat <<'EOF'
-/design-review bulk-price-import
-
-Reviewed commit: {{HEAD_SHA}}. This is round 2 on proposal-v2.md. Read decision-log.md and your own previous review, check whether each earlier finding is resolved, and report any new problems the revisions introduced. Write review-v2.claude.md.
+        C1) cat <<'EOF'
+/design-review
 EOF
         ;;
         B3) cat <<'EOF'
 /design-reconcile bulk-price-import
 
-Answers to the open items of round 1. R1-04: the platform team timed the 50k-row apply at 14 seconds in one transaction, so the single transaction stays. Item 1 under "Needs human decision": use the staging table. Record them in decision-log.md and update proposal-v2.md.
+R1-04: the platform team timed the 50k-row apply at 14 seconds in one transaction, so the single transaction stays.
+Item 1 under "Needs human decision": use the staging table.
 EOF
         ;;
         B4) cat <<'EOF'
-Use the impl-review skill on bulk-price-import. Base branch: origin/main. Print the review to stdout and write no files. Do not run tests; the pipeline has already run them and they passed.
+Use the implementation-review skill on bulk-price-import. Base branch: origin/main. Print the review to stdout and write no files. Do not run checks; the pipeline has already run them.
+EOF
+        ;;
+        C4) cat <<'EOF'
+/implementation-review bulk-price-import
+EOF
+        ;;
+        C5) cat <<'EOF'
+/implementation-review
 EOF
         ;;
         B5|B6|B8) cat <<'EOF'
-/impl-author bulk-price-import
+/implementation-author bulk-price-import
 
 Work through the implementation review. Fix the bug, missing and test-gap findings. Ask me about each deviation and each scope-creep finding before you change anything for it.
 EOF
         ;;
-        B7) cat <<'EOF'
+        B7|C3) cat <<'EOF'
 /design-reconcile bulk-price-import
-
-Verify each finding against the code before assigning a disposition. Append to decision-log.md first, then write the next proposal version. Stop and list anything that needs my decision or more evidence.
 EOF
         ;;
     esac
@@ -69,9 +76,10 @@ EOF
 tools_for() {
     TOOLS=("${BASE_TOOLS[@]}" "${RO_GIT[@]}")
     case $1 in
-        B1|B2) TOOLS+=(Write) ;;
-        B3|B7) TOOLS+=(Write Edit) ;;
-        B4|B5|B6|B8) ;;
+        B1|B2|C1|C2|C5) TOOLS+=(Write) ;;
+        B7) TOOLS+=(Write Edit) ;;
+        B3|C3) TOOLS+=(Write Edit "${COMMIT_GIT[@]}") ;;
+        B4|B5|B6|B8|C4) ;;
     esac
 }
 

@@ -1,14 +1,14 @@
 ---
-name: impl-review
+name: implementation-review
 description: >-
   Independent review of a branch against the approved design in
   docs/design/<feature>/proposal-approved.md, by a model that did not write the
   code. Walks the design section by section (conforms, deviates, missing), finds
   undesigned additions and plain bugs, maps each acceptance criterion to a test,
-  and writes one file, impl-review-<short-sha>.<model>.md, or prints to stdout
+  and writes one file, implementation-review-<short-sha>.<model>.md, or prints to stdout
   in CI, with a last line VERDICT with BLOCK, REVISE or ACCEPT. Fixes nothing.
   Use when a feature with an approved design has code to check, such as
-  "/impl-review bulk-price-import", "review the branch against the approved
+  "/implementation-review bulk-price-import", "review the branch against the approved
   design" or "check implementation conformance". Do NOT use when no
   proposal-approved.md exists, to review a Bitbucket pull request and post a
   comment (pr-review), to verify and fix one's own finished work
@@ -22,7 +22,10 @@ You do not fix anything.
 
 ## Inputs
 
-- Feature slug: given in the invocation. If absent, ask for it. Folder: `docs/design/<feature>/`.
+- Feature slug: given in the invocation. If absent, use the only folder under `docs/design/`, or
+  else the folder whose name is part of the current branch name (`git rev-parse --abbrev-ref
+  HEAD`). If more than one folder fits, or none, list the folders and ask. Name the folder you
+  used in the reply. Folder: `docs/design/<feature>/`.
 - `proposal-approved.md` in that folder. If it does not exist, stop: there is no approved
   design to review against.
 - `brief.md` for acceptance criteria, and `AGENTS.md` for project conventions.
@@ -34,14 +37,34 @@ You do not fix anything.
 You may read `decision-log.md` to understand why the design is the way it is. Do not re-argue
 decisions recorded there; if the code exposes a flaw in one, raise it as a `design-gap`.
 
+## First check: nothing uncommitted
+
+Before you read the diff, run `git status --porcelain`. Files ignored by `.gitignore` are not
+listed, so build and coverage output does not count.
+
+- **File mode:** if it prints any line other than an untracked review file in the feature folder
+  (`?? docs/design/<feature>/review-*.md` or `?? docs/design/<feature>/implementation-review-*.md`), stop.
+  Write nothing, list those lines, and say that the review is named after the commit it read, so
+  the changes must be committed first.
+- **Stdout mode (CI):** only tracked changes stop it (lines that do not start with `??`). Then
+  print one line with the reason and the changed paths, and `VERDICT: BLOCK` as the last line, so
+  a pipeline that reads the verdict fails.
+
 ## Hard rules
 
-- Write exactly one file: `impl-review-<short-sha>.<model>.md` in the feature folder, where
-  `<short-sha>` is `git rev-parse --short HEAD`. In CI, or when told to, print the review to
+- Write exactly one file: `implementation-review-<short-sha>.<model>.md` in the feature folder, where
+  `<short-sha>` is `git rev-parse --short HEAD` and `<model>` is your model family in lowercase
+  (`gemini`, `claude`), not a model version. In CI, or when told to, print the review to
   stdout instead and write nothing.
 - Edit no source, no tests, no design documents. No commits.
-- You may run read-only commands: type-check, lint, the test suite. Report results. Do not run
-  migrations, deployments, or anything that touches a real environment.
+- Run the repository's type-check, lint and test commands, unless the invocation says not to.
+  Take them from `AGENTS.md` or `CLAUDE.md`, otherwise from `package.json` or the build
+  configuration; do not invent a command. "Do not run checks" turns off all three; "do not run
+  tests" turns off only the tests. Report each result, and report a command you cannot find or
+  run as not run.
+- Never run a command that writes files, such as a lint script with `--write` or `--fix`, or a
+  formatter. Report it as not run, with the reason. Do not run migrations, deployments, or
+  anything that touches a real environment.
 - Every finding cites `path:line`. Open the file to confirm the line; do not cite from memory
   of the diff. A `missing` finding cites the place where the item belongs (the function or file
   that lacks it), or, when no such place exists, the line of `proposal-approved.md` that
@@ -146,8 +169,38 @@ three values. Scripts parse it.
 
 ## Chat reply
 
-Reply with the review file path, the verdict, and the count of findings by severity. Do not
-paste the review into the chat.
+Reply with the folder you used, the review file path, the verdict, and the count of findings by
+severity. Do not paste the review into the chat.
 
 When the review goes to stdout, the review is the whole reply. Print nothing before it and
-nothing after the `VERDICT:` line; the summary above is for the file case only.
+nothing after the `VERDICT:` line; the summary above and the next command below are for the file
+case only.
+
+## Next command
+
+In file mode, end the reply with a line that starts `Next:` and says who runs the next step (the
+authoring model, the reviewing model, or the user by hand), then the exact commands in one code
+block, with the feature slug and file names filled in. Write nothing after the code block. When
+you run as a subagent, or in stdout mode, leave it out. Use the row that matches how this run
+ended:
+
+| How the run ended | `Next:` |
+| --- | --- |
+| Stopped: no `proposal-approved.md` | the user approves by hand (saves the accepted version as `proposal-approved.md`, sets `state: approved` in `status.yaml`, and commits both), then runs `/implementation-review <feature>` again in the reviewing model |
+| Stopped by the first check | the user commits the listed files (`git add -- '<path>'` for each, then `git commit -m '<message>'`), then runs `/implementation-review <feature>` again in the reviewing model |
+| `REVISE` or `BLOCK` | the user commits the review file (below); then, in the authoring model, `/implementation-author <feature>`. With a `design-gap` finding, list instead the four steps the user does by hand: save the corrected design as the next `proposal-vN.md` with an entry in `decision-log.md`; set `proposal_version` and `state: drafted` in `status.yaml` and commit; run `/design-review <feature>` in the reviewing model (and `/design-reconcile <feature>` when the verdict is not `ACCEPT`); approve the result as `proposal-approved.md`, set `state: approved` and commit both, and run `/implementation-author <feature>` |
+| `ACCEPT` | the user commits the review file (below) and opens the pull request |
+
+The commit lines for the review file:
+
+```
+git add -- 'docs/design/<feature>/implementation-review-<short-sha>.<model>.md'
+git commit -m 'design(<feature>): implementation review <short-sha> by <model>'
+```
+
+Put one line before them: when this checkout is not the one the author works in (a separate
+clone or worktree), copy the review file into the same folder there first and run the commit
+lines there, then delete the copy in this checkout, because git does not check out a later
+commit while an untracked file of the same name is in the way.
+
+When you stopped to ask which folder to use, the `Next:` block is this skill's command followed by the slug of the folder the user picks.

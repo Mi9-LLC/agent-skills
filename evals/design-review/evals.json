@@ -13,7 +13,7 @@
   ],
   "hard_negatives": [
     { "id": "N1", "query": "Review the plan in docs/plans/2026-12-01-cache-warmup-plan.md before I start building it.", "owner": "plan-eng-review" },
-    { "id": "N2", "query": "The code for bulk-price-import is done on this branch. Review the branch against the approved design.", "owner": "impl-review" },
+    { "id": "N2", "query": "The code for bulk-price-import is done on this branch. Review the branch against the approved design.", "owner": "implementation-review" },
     { "id": "N3", "query": "Review PR 42 in mi9/pricing-service on Bitbucket; it implements the bulk-price-import design.", "owner": "pr-review" },
     { "id": "N4", "query": "review-v1.gemini.md for bulk-price-import is in. Go through its findings as the proposal's author and respond to each one.", "owner": "design-reconcile" },
     { "id": "N5", "query": "We've decided to run the bulk price import as a nightly batch job instead of streaming the rows. Challenge that decision before we commit to it.", "owner": "anti-sycophancy" },

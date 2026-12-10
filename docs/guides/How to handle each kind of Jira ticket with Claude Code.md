@@ -35,6 +35,16 @@ This guide lists the Claude Code skills to use for a Jira ticket that asks for a
 
    For code improvement Jira tickets, also install the skill the task needs: `dead-code-removal`, `update-dependencies` or `trim-initial-bundle`.
 
+   For a feature whose design a second model reviews (see "New feature Jira ticket with a second model reviewing the design"), also install the five design skills for both Claude Code and Antigravity:
+
+   ```powershell
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill design-author --global -a claude-code -a antigravity
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill design-review --global -a claude-code -a antigravity
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill design-reconcile --global -a claude-code -a antigravity
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill implementation-author --global -a claude-code -a antigravity
+   npx skills add https://github.com/Mi9-LLC/agent-skills --skill implementation-review --global -a claude-code -a antigravity
+   ```
+
    `fix-bug` was named `systematic-debugging` until 2026-12-01. If you installed the old name, remove it with `npx skills remove systematic-debugging --global`.
 
 4. Install `execute-change` as a plugin. It needs hooks, and `npx skills add` does not install hooks.
@@ -113,6 +123,21 @@ This section is for a repository with an `openspec/` folder. For a repository wi
 6. Run `/pr-review-request <pull request URL>` to get the Google Chat message that asks for a review. It posts nothing. Paste the message into Chat yourself, and type the reviewer's `@` mention again there.
 7. After a teammate merges the pull request, create a new branch with the Jira key after the prefix, for example `feature/STF-1234-archive`, archive the change with the `openspec-archive-change` skill (or `openspec archive <change-name>`), and merge the archive through its own pull request.
 8. Remove the worktree and the branch after the merge. `/session-cleanup` removes only what its own session created, and the merge usually happens in a later session. Name them in the request. In the main checkout, ask Claude to run `git -c core.longpaths=true worktree remove "..\my-repo.worktrees\STF-1234"` and `git branch -d feature/STF-1234-short-description`, or run the two commands yourself. Without `core.longpaths=true`, git on Windows fails with `Filename too long` on the deep paths in a worktree's `node_modules`. Delete the `docs/reviews/` report unless the repository's `CLAUDE.md` says to keep review reports.
+
+## New feature Jira ticket with a second model reviewing the design
+
+Use this instead of `/execute-change` when a second model family should review the design before anyone writes code, for example for CDC, tenancy or contract changes. It works in a repository with or without an `openspec/` folder. One model (Claude Code here) writes the design and the code, the other (Gemini in Antigravity here) reviews both, and you approve. The [prompt guide](Cross-model%20design%20and%20review%20skills%20prompt%20guide.md) describes each step.
+
+A command is the skill name and the feature slug, such as `/design-review bulk-price-import`. Without the slug, the skill uses the only folder under `docs/design/`, or the folder whose name is part of the current branch name, and asks when more than one fits or none does. `/design-author` instead uses the only folder that has a `brief.md` and no `proposal-v1.md`. Each of the five skills ends its reply with a `Next:` line that names the model and the exact command to run next, with the `git` lines when a commit is due.
+
+1. Run `/start-ticket <Jira key>`. Write `docs/design/<feature>/brief.md` with the problem, goals, non-goals, constraints, and the Jira ticket's acceptance criteria. Without a brief, `/design-author` asks you for these parts and writes it.
+2. In Claude Code, run `/design-author <feature>`. It writes `proposal-v1.md` and commits it, together with `brief.md` when that is not committed yet.
+3. In Antigravity, run `/design-review <feature>` in a separate worktree at the same commit. Git does not check out one branch in two worktrees, so create it detached: `git -c core.longpaths=true worktree add --detach "..\my-repo.worktrees\STF-1234-review" HEAD`, and before each later review move it to the new commit with `git checkout --detach <branch name>` inside it. The review stops when anything is uncommitted. Copy its review file into your working tree, commit it there with the lines its reply gives, and delete the copy in the review worktree, because git does not check out a later commit while an untracked file of the same name is in the way.
+4. Follow the `Next:` lines through `/design-reconcile <feature>` in Claude Code and a second `/design-review <feature>` in Antigravity. `/design-reconcile` commits what it writes. After round 2 no further review runs: you decide the open items.
+5. Approve by hand: save the accepted version as `proposal-approved.md`, set `state: approved` in `status.yaml`, and commit both.
+6. In Claude Code, run `/implementation-author <feature>` until every phase is done. It commits each phase whose checks pass.
+7. In Antigravity, run `/implementation-review <feature>` and commit its review file. Run `/implementation-author <feature>` to fix the findings, and review again.
+8. Continue with steps 4 to 6 and step 8 of "New feature Jira ticket": push, open the pull request, run `/pr-review` and `/pr-review-request`, and remove the worktree and the branch after the merge. There is no OpenSpec change to archive.
 
 ## Bug fix Jira ticket
 

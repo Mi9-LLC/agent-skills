@@ -6,27 +6,27 @@ Dec 9, 2026 · @Yuri Mospan
 
 Five skills run a feature from design to reviewed code using two model families, one as author and the other as reviewer. In the examples here, Claude Code authors, reconciles and implements, Gemini in Antigravity reviews, and a person approves. The roles can switch from one feature to the next. The two tools never talk to each other; they hand off through files in `docs/design/<feature>/` in the git repository.
 
-This guide gives a copy-ready prompt for each skill. Every example uses the made-up feature slug `bulk-price-import`; replace it with your own.
+This guide gives the command for each skill. A command is the skill name and the feature slug, such as `/design-review bulk-price-import`. The skill works out the rest from the files in the feature folder: the round, the files to read, the file to write and the commit. Every example uses the made-up feature slug `bulk-price-import`; replace it with your own.
 
 | Skill | Run by | Reads | Writes |
 | --- | --- | --- | --- |
 | `design-author` | Author | `brief.md`, `AGENTS.md`, cited code | `proposal-v1.md`, `status.yaml`, and `brief.md` when it completed the brief from your answers |
 | `design-review` | Reviewer | brief, latest proposal, cited code | `review-vN.<model>.md` |
 | `design-reconcile` | Author | brief, proposal, reviews | `decision-log.md`, `proposal-v(N+1).md`, `status.yaml` |
-| `impl-author` | Author | `proposal-approved.md`, `brief.md`, `decision-log.md`, the latest implementation review | `implementation-plan.md`, the code, `status.yaml` |
-| `impl-review` | Reviewer | `proposal-approved.md`, the branch diff | `impl-review-<short-sha>.<model>.md` |
+| `implementation-author` | Author | `proposal-approved.md`, `brief.md`, `decision-log.md`, the latest implementation review | `implementation-plan.md`, the code, `status.yaml` |
+| `implementation-review` | Reviewer | `proposal-approved.md`, the branch diff | `implementation-review-<short-sha>.<model>.md` |
 
 The cycle for one feature:
 
 1. Write `brief.md`: problem, goals, non-goals, constraints, acceptance criteria.
-2. Run `design-author` and commit the proposal.
-3. Run `design-review` (round 1) against that commit, then commit the review file.
-4. Run `design-reconcile` and commit the decision log and the revised proposal. If it stops for your decision or for evidence, run it again with your answers.
-5. Run `design-review` again (round 2) on the revised proposal, then commit the review file. If its verdict is not `ACCEPT`, run `design-reconcile` once more and commit: it answers the round 2 findings in the decision log, writes the next proposal version, sets the state to `reconciling` and leaves the remaining items to you. No third review round runs. If its verdict is `ACCEPT`, go to step 6 without another `design-reconcile` run: that run would set the state to `in-review`, which calls for a third review.
-6. A person decides the open items, saves the accepted version as `proposal-approved.md`, and sets `state: approved` in `status.yaml`.
-7. Run `impl-author` on a branch, with one model as the only writer.
-8. Run `impl-review` on the branch before merging, then commit the review file.
-9. Run `impl-author` again to fix the review findings, then repeat step 8 on the new commit.
+2. Run `/design-author <feature>`. It writes the proposal and commits it, together with `brief.md` when that is not committed yet.
+3. Run `/design-review <feature>` (round 1) in the reviewing model, then commit the review file with the lines its reply gives.
+4. Run `/design-reconcile <feature>`. It writes the decision log and the revised proposal and commits them. If it stops for your decision or for evidence, run it again with your answers.
+5. Run `/design-review <feature>` again (round 2) on the revised proposal, then commit the review file. If its verdict is not `ACCEPT`, run `/design-reconcile <feature>` once more: it answers the round 2 findings in the decision log, writes the next proposal version, sets the state to `reconciling`, commits, and leaves the remaining items to you. No third review round runs. If its verdict is `ACCEPT`, go to step 6 without another `design-reconcile` run: that run would set the state to `in-review`, which calls for a third review.
+6. A person decides the open items, saves the accepted version as `proposal-approved.md`, sets `state: approved` in `status.yaml`, and commits both.
+7. Run `/implementation-author <feature>` on a feature branch, with one model as the only writer. It commits each phase whose checks pass.
+8. Run `/implementation-review <feature>` in the reviewing model before merging, then commit the review file.
+9. Run `/implementation-author <feature>` again to fix the review findings, then repeat step 8 on the new commit.
 
 For a small change, the files stay the same and one review round is enough: when round 1 ends with `ACCEPT`, skip steps 4 and 5 and go to step 6. Keep the full cycle for CDC, tenancy and contract changes.
 
@@ -45,13 +45,10 @@ Three rules hold in either setup:
 - The model that authored the proposal also runs `design-reconcile`.
 - The review file carries the reviewer's name, so the decision log shows who raised each finding.
 
-The prompts stay the same when reversed; only the tool you paste them into and the review file name change. A reversed round 1 review, run in Claude Code:
+The commands stay the same when reversed; only the tool you type them into changes. The skill names the review file after the model that runs it. A reversed round 1 review, run in Claude Code, writes `review-v1.claude.md`:
 
 ```
 /design-review bulk-price-import
-
-Reviewed commit: a1b2c3d. This is round 1: read only brief.md, proposal-v1.md, AGENTS.md and
-the source files the proposal cites. Write review-v1.claude.md and change nothing else.
 ```
 
 ## Before you start
@@ -64,15 +61,16 @@ npx skills add https://github.com/Mi9-LLC/agent-skills --skill <skill-name> --gl
 
 The installer puts one copy in `~/.agents/skills/<skill-name>` and links it into `~/.claude/skills/` for Claude Code and `~/.gemini/config/skills/` for Antigravity. On Windows the links are directory junctions, which need no Developer Mode or administrator rights. Nothing is installed into the product repository.
 
-A user-level install has two limits. Antigravity remote agents do not see skills that are installed only on your machine; they load skills committed under `.agents/skills/` in the repository or uploaded under Customizations > Skills. A CI runner has no user-level skills either, so a pipeline step must install `impl-review` before it uses it.
+A user-level install has two limits. Antigravity remote agents do not see skills that are installed only on your machine; they load skills committed under `.agents/skills/` in the repository or uploaded under Customizations > Skills. A CI runner has no user-level skills either, so a pipeline step must install `implementation-review` before it uses it.
 
-- **Feature slug.** Put it right after the skill name. If you leave it out, the skill asks for it.
+- **Feature slug.** Put it right after the skill name. If you leave it out, the skill uses the only folder under `docs/design/`, or else the folder whose name is part of the current branch name, and asks when more than one folder fits or none does. The reply names the folder it used. `design-author` is the exception: without a slug it uses the only folder that has a `brief.md` and no `proposal-v1.md`, and it never picks a folder that already has a proposal.
 - **Invocation.** `/skill-name` works in both tools. A plain sentence such as "review the design for bulk-price-import" triggers the same skill from its description.
-- **Commit before every review.** A review is tied to a commit. Give the reviewer the short SHA so the review file records what it saw.
-- **Commits by the model.** `design-author`, `design-reconcile` and `impl-author` commit only if you say so in the prompt. Otherwise they remind you to commit.
+- **The next command.** Every skill ends its reply with a `Next:` line that says which model runs the next step (or that you do it by hand), followed by the exact command and, where a commit is due, the `git add` and `git commit` lines. Copy them.
+- **Commit before every review.** A review records the commit it read, `git rev-parse --short HEAD`. Both review skills run `git status` first and stop when anything is uncommitted, apart from untracked review files in the feature folder. Files that `.gitignore` excludes do not count.
+- **Commits by the model.** `design-author`, `design-reconcile` and `implementation-author` commit the files they wrote, unless the command says "do not commit". They stage each file by its path, follow the repository's commit rules and hooks, and report a failed commit without retrying it with `--no-verify`. On the base branch, `implementation-author` asks before it changes code and then commits only when you say so.
 - **Reviewers are read-only.** A review skill writes one review file and nothing else. Run it on a clean checkout or a separate worktree.
-- **Reviewers do not commit.** Commit the review file yourself before the next step. If the review ran in a separate checkout or worktree, copy the file into your working tree first.
-- **Approval is manual.** No skill creates `proposal-approved.md` or sets the state to approved. You do both.
+- **Reviewers do not commit.** The review's `Next:` gives the commit lines for its file. If the review ran in a separate checkout or worktree, copy the file into your working tree and commit it there. Then delete the untracked copy in the reviewer's checkout: git refuses to check out a later commit that holds the same file while an untracked copy is in the way.
+- **Approval is manual.** No skill creates `proposal-approved.md` or sets the state to approved. You do both and commit them: the implementation review stops on an uncommitted file.
 
 `status.yaml` in the feature folder tracks the state.
 
@@ -82,7 +80,7 @@ A user-level install has two limits. Antigravity remote agents do not see skills
 | `in-review` | The revised proposal waits for the next review round | `design-reconcile` |
 | `reconciling` | Open items wait for your decision or for evidence, or the round is 2 or later and its verdict was not `ACCEPT` | `design-reconcile` |
 | `approved` | `proposal-approved.md` exists and you signed it off | You |
-| `implementing` | The first implementation phase has started | `impl-author` |
+| `implementing` | The first implementation phase has started | `implementation-author` |
 
 ## design-author
 
@@ -94,10 +92,6 @@ Run it with the authoring model: Claude Code in these examples.
 
 ```
 /design-author bulk-price-import
-
-The brief is at docs/design/bulk-price-import/brief.md. Relevant code: apps/api/src/pricing/
-and packages/db/src/schema/price.ts. Expected load is in the brief; flag anything you size
-beyond it. Commit the proposal when done.
 ```
 
 **Without a brief yet**
@@ -106,42 +100,30 @@ beyond it. Commit the proposal when done.
 /design-author bulk-price-import
 
 There is no brief.md yet. Problem: head-office users need to upload a CSV of up to 50k price
-changes per tenant and have them applied atomically at a scheduled time. Ask me whatever you
-need to complete goals, non-goals, constraints and acceptance criteria before designing.
+changes per tenant and have them applied atomically at a scheduled time.
 ```
 
-What to put in the prompt:
+The skill asks for the goals, non-goals, constraints and acceptance criteria it still needs, writes `brief.md` from your answers, and only then designs.
 
-- The code paths the design touches. The skill reads real interfaces and schemas, so point it at them.
-- Hard constraints that are not in the brief yet, such as a fixed deadline or a service you may not change.
-- Whether it may commit.
+Add to the command only when:
 
-The reply gives the proposal path, the author's own top three risks, and the questions that need a person.
+- There is no brief yet: the problem, as above.
+- A hard constraint is not in the brief yet, such as a fixed deadline or a service you may not change.
+- You want to commit yourself: "do not commit".
+
+The reply gives the folder, the proposal path, the author's own top three risks, the questions that need a person, and the `Next:` command: `/design-review bulk-price-import` in the reviewing model.
 
 ## design-review
 
 `design-review` is the independent, skeptical review by the second model. It writes one file, `review-vN.<model>.md`, with numbered findings (`R1-01`, `R1-02`, …) and a final `VERDICT:` line. It does not edit the proposal or any code.
 
-Run it with the reviewing model, which must not be the author: Gemini in Antigravity in these examples. The proposal version number is the round number, also when an earlier version was never reviewed (the version `design-reconcile` writes after round 2 gets no review). The reviewer's previous review is then its own highest-numbered earlier review file.
-
-**Round 1**
+Run it with the reviewing model, which must not be the author: Gemini in Antigravity in these examples. The same command runs every round:
 
 ```
 /design-review bulk-price-import
-
-Reviewed commit: a1b2c3d. This is round 1: read only brief.md, proposal-v1.md, AGENTS.md and
-the source files the proposal cites. Write review-v1.gemini.md and change nothing else.
 ```
 
-**Round 2, after reconciliation**
-
-```
-/design-review bulk-price-import
-
-Reviewed commit: d4e5f6a. This is round 2 on proposal-v2.md. Read decision-log.md and your own
-review-v1.gemini.md, check whether each earlier finding is resolved, and report any new
-problems the revisions introduced. Write review-v2.gemini.md.
-```
+The skill takes the round from the highest-numbered `proposal-vN.md`, the commit from `HEAD`, and writes `review-vN.<model>.md`. The proposal version number is the round number, also when an earlier version was never reviewed (the version `design-reconcile` writes after round 2 gets no review). The reviewer's previous review is then its own highest-numbered earlier review file.
 
 What differs between rounds:
 
@@ -152,11 +134,13 @@ What differs between rounds:
 | Extra output | none | a table saying whether each earlier finding is resolved (left out when the reviewer has no earlier review) |
 | Preference findings | allowed | not allowed |
 
-Keep your own opinion of the design out of the reviewer prompt. A line such as "I think the queue is overkill" biases the independent pass.
+Add nothing to the command. Keep your own opinion of the design out of it: a line such as "I think the queue is overkill" biases the independent pass.
+
+The reply gives the folder, the review file path, the verdict and the count of findings by severity, then the `Next:` block: the commit lines for the review file, then in the authoring model `/design-reconcile bulk-price-import`, or, after `ACCEPT`, approval by hand (with a commit) and `/implementation-author bulk-price-import`. When it stopped on uncommitted changes, the block lists the files to commit and the same review command.
 
 ## design-reconcile
 
-`design-reconcile` has the author answer every finding with a disposition and a reason, then revise the proposal. It appends to `decision-log.md` first and only then writes `proposal-v(N+1).md` with a "Changes since vN" list. It changes nothing that an accepted finding does not require.
+`design-reconcile` has the author answer every finding with a disposition and a reason, then revise the proposal. It appends to `decision-log.md` first and only then writes `proposal-v(N+1).md` with a "Changes since vN" list. It changes nothing that an accepted finding does not require, and it commits the three files it wrote with `design(<feature>): reconcile round <N>`.
 
 Run it with the model that authored the proposal: Claude Code in these examples.
 
@@ -164,10 +148,6 @@ Run it with the model that authored the proposal: Claude Code in these examples.
 
 ```
 /design-reconcile bulk-price-import
-
-Reconcile review-v1.gemini.md against proposal-v1.md. Verify each finding against the code
-before assigning a disposition. Append to decision-log.md first, then write proposal-v2.md.
-Stop and list anything that needs my decision or more evidence. Commit when done.
 ```
 
 **Overriding a default**
@@ -175,8 +155,8 @@ Stop and list anything that needs my decision or more evidence. Commit when done
 ```
 /design-reconcile bulk-price-import
 
-Same as usual, but treat R1-07 as accepted even though it is a preference; I want the
-staging-table approach it recommends.
+Treat R1-07 as accepted even though it is a preference; I want the staging-table approach it
+recommends.
 ```
 
 **After you have decided the open items**
@@ -184,10 +164,18 @@ staging-table approach it recommends.
 ```
 /design-reconcile bulk-price-import
 
-Answers to the open items of round 1. R1-04: the platform team timed the 50k-row apply at 14
-seconds in one transaction, so the single transaction stays. Item 1 under "Needs human
-decision": use the staging table. Record them in decision-log.md and update proposal-v2.md.
+R1-04: the platform team timed the 50k-row apply at 14 seconds in one transaction, so the single
+transaction stays.
+Item 1 under "Needs human decision": use the staging table.
 ```
+
+This run records the answers in `decision-log.md`, updates the proposal version it already wrote, and commits with `design(<feature>): reconcile round <N> answers`.
+
+Add to the command only when:
+
+- You answer open items: one line per item, as above.
+- You override a default.
+- You want to commit yourself: "do not commit".
 
 Defaults built into the skill:
 
@@ -199,82 +187,72 @@ The skill stops and waits for a person when any item needs a decision or evidenc
 
 When you run it again with your answers, it appends them to the same round in `decision-log.md` and applies what they require to the proposal version it already wrote. It does not invent an answer for an item you left out. Once no item is open it sets the state to `in-review`, and the next review round runs. After a verdict other than `ACCEPT` in round 2 or later the state stays `reconciling`: no further review runs, and you go to approval.
 
-## impl-author
+The `Next:` block follows the state. With an open item it shows `/design-reconcile bulk-price-import` followed by one line per open item for your answer; with `in-review`, `/design-review bulk-price-import` in the reviewing model; after round 2 or later without `ACCEPT`, approval by hand (with a commit) and then `/implementation-author bulk-price-import`. With no review of the current proposal version the skill stops, and the block shows `/design-review bulk-price-import`, or approval by hand when the state is `reconciling` after round 2 or later.
 
-`impl-author` builds the approved design as the only writer of the feature's code. It first writes `implementation-plan.md` in the feature folder: small phases in dependency order, each with its files, its tests and the acceptance criterion each test proves, and the gate commands. It then builds one phase at a time and ticks a task only after the type-check, the linter and the tests pass.
+## implementation-author
 
-It refuses to run if `proposal-approved.md` does not exist, and it never treats a `proposal-vN.md` as approved. Run it with the authoring model: Claude Code in these examples.
+`implementation-author` builds the approved design as the only writer of the feature's code. It first writes `implementation-plan.md` in the feature folder: small phases in dependency order, each with its files, its tests and the acceptance criterion each test proves, and the gate commands. It then builds one phase at a time, ticks a task only after the type-check, the linter and the tests pass, and commits each finished phase.
 
-**First run**
+It refuses to run if `proposal-approved.md` does not exist, and it never treats a `proposal-vN.md` as approved. Run it with the authoring model: Claude Code in these examples, on the feature branch.
 
-```
-/impl-author bulk-price-import
-
-The design is approved. Work on the branch feature/bulk-price-import. Write
-implementation-plan.md, then build phase 1 and stop. Gates: pnpm typecheck, pnpm lint, pnpm test.
-Commit each finished phase.
-```
-
-**Next phase**
+**First run, next phase, and after an implementation review**
 
 ```
-/impl-author bulk-price-import
-
-Continue with the next unfinished phase in implementation-plan.md and stop after it.
+/implementation-author bulk-price-import
 ```
 
-**After an implementation review**
+The same command writes the plan and builds phase 1, builds the next unfinished phase on a later run, and, when the folder has an implementation review, works through the findings of the newest one: it fixes `bug`, `missing` and `test-gap`, asks you about each `deviation` before it changes anything for it, and removes `scope-creep` code unless you decide to keep it and update `proposal-approved.md`.
 
-```
-/impl-author bulk-price-import
+Add to the command only when:
 
-Work through impl-review-d4e5f6a.gemini.md. Fix the bug, missing and test-gap findings. Ask me
-about each deviation and each scope-creep finding before you change anything for it.
-```
+- You want every phase in one run: "run all phases".
+- You want to commit yourself: "do not commit".
+- `AGENTS.md`, `CLAUDE.md` and `package.json` name no gate commands: the commands.
+- The skill stopped to ask you something: your answer, on the line after the command.
 
-What to put in the prompt:
+The skill asks before it changes code on the base branch, and there it commits only when the command says so.
 
-- The branch. The skill asks before it changes code on the base branch.
-- The gate commands, if `AGENTS.md` and `package.json` do not name them.
-- Whether to stop after each phase or run all phases.
-- Whether it may commit.
+When the code cannot follow the design, the skill stops and asks. It does not record an approval. If you accept a different approach, change `proposal-approved.md` yourself; the code then follows the approved design and `implementation-review` finds no deviation. A `design-gap` finding is not fixed in code; it goes back through the design cycle by hand, in the four steps listed under `implementation-review` below.
 
-When the code cannot follow the design, the skill stops and asks. It does not record an approval. If you accept a different approach, change `proposal-approved.md` yourself; the code then follows the approved design and `impl-review` finds no deviation. A `design-gap` finding is not fixed in code; it goes back through the design cycle by hand, in the four steps listed under `impl-review` below.
+The `Next:` block shows `/implementation-author bulk-price-import` while phases are left or a question is open, and `/implementation-review bulk-price-import` in the reviewing model once every phase is done or the review findings are fixed.
 
-## impl-review
+## implementation-review
 
-`impl-review` checks a branch against the approved design and for plain correctness. It walks the design section by section, lists anything missing, different or added without being designed, and maps each acceptance criterion to a test. Findings are numbered `I-01`, `I-02`, … and the file ends with a `VERDICT:` line.
+`implementation-review` checks a branch against the approved design and for plain correctness. It walks the design section by section, lists anything missing, different or added without being designed, and maps each acceptance criterion to a test. Findings are numbered `I-01`, `I-02`, … and the file ends with a `VERDICT:` line.
 
 It refuses to run if `proposal-approved.md` does not exist. Run it with the model that did not write the code, or in CI: Gemini in Antigravity in these examples.
 
 **Interactive**
 
 ```
-/impl-review bulk-price-import
-
-Base branch: main. Review the current branch against proposal-approved.md. Run the type-check
-and the Vitest suite and report the results. Write the review file and change nothing else.
+/implementation-review bulk-price-import
 ```
+
+It reviews the current branch against `main`, runs the repository's type-check, lint and test commands, and writes `implementation-review-<short-sha>.<model>.md`. It never runs a command that writes files, such as a lint script with `--fix` or a formatter, and reports one as not run. It never runs migrations or deployments.
 
 **In CI, output to stdout for a PR comment**
 
 ```
-Use the impl-review skill on bulk-price-import. Base branch: origin/main. Print the review to
-stdout and write no files. Do not run tests; the pipeline has already run them and they passed.
+Use the implementation-review skill on bulk-price-import. Base branch: origin/main. Print the review to
+stdout and write no files. Do not run checks; the pipeline has already run them.
 ```
 
-What to put in the prompt:
+In stdout mode only uncommitted changes to tracked files stop the review; it then prints the reason and `VERDICT: BLOCK` as the last line, so a pipeline that reads the verdict fails.
 
-- The base branch, if it is not `main`.
-- Which checks it may run. It never runs migrations or deployments.
-- Where the output goes: a file in the feature folder, or stdout.
+Add to the command only when:
+
+- The base branch is not `main`.
+- The review goes to stdout.
+- Checks must not run: "do not run checks" turns off the type-check, lint and tests; "do not run tests" turns off only the tests.
+
+The `Next:` block gives the commit lines for the review file, then `/implementation-author bulk-price-import` in the authoring model after `REVISE` or `BLOCK`, or "open the pull request" after `ACCEPT`. In stdout mode there is no `Next:` block: nothing follows the `VERDICT:` line.
 
 If the code exposes a flaw in the approved design, the skill reports a `design-gap` finding. It is not fixed in the code review, and no skill takes it back through the design cycle for you. Do it by hand:
 
 1. Write the corrected design, or have the authoring model write it, as the next `proposal-vN.md`. Start from `proposal-approved.md` and name the `I-nn` finding in its "Changes since" list. Add a short entry to `decision-log.md` that names the finding and the change, because the reviewer reads the decision log from round 2 on.
 2. Set `proposal_version` and `state: drafted` in `status.yaml`, and commit.
-3. Run `design-review` on the new version. If the verdict is not `ACCEPT`, run `design-reconcile`. The new version is version 2 or higher, so it writes its answers and the next version and then hands the remaining items to you, with no further review round.
-4. Approve the result: replace `proposal-approved.md` and set `state: approved`. Then run `impl-author` again; it adds the tasks the changed design needs.
+3. Run `/design-review <feature>` on the new version. If the verdict is not `ACCEPT`, run `/design-reconcile <feature>`. The new version is version 2 or higher, so it writes its answers and the next version and then hands the remaining items to you, with no further review round.
+4. Approve the result: replace `proposal-approved.md`, set `state: approved`, and commit both. Then run `/implementation-author <feature>` again; it adds the tasks the changed design needs.
 
 ## Reading the output
 
@@ -321,11 +299,11 @@ The decision log records one disposition per finding.
 
 ## Prompting habits
 
-The prompts work best when they give facts and scope and leave judgement to the skill.
+The commands work best when they are the bare command and leave the files and the judgement to the skill.
 
-- **Give the reviewer the commit SHA.** Without it, a review can silently apply to a proposal that has since changed.
-- **Do not share your opinion with the reviewer.** Tell it what to read and where to write, nothing about what you expect it to find.
-- **Do not show the round 1 reviewer the decision log or earlier reviews.** It becomes biased toward agreeing. In round 2, give it the decision log on purpose.
+- **Commit before every review.** The review skills stop on uncommitted changes, so a review always describes the commit it records.
+- **Do not share your opinion with the reviewer.** The skill picks what to read and where to write; add nothing about what you expect it to find.
+- **Do not paste the decision log or earlier reviews into a round 1 review.** The skill keeps the round 1 reviewer away from them, because it becomes biased toward agreeing. From round 2 the skill reads the decision log on purpose.
 - **Give both models the same brief and the same proposal version.** Otherwise their differences come from unequal context.
 - **One writer during implementation.** Do not split a feature's code between the two models. To have Gemini implement, swap the roles for the whole feature.
 - **Stop after two review rounds.** If the verdict is still not `ACCEPT`, run `design-reconcile` once more so the round 2 findings get their answers in the decision log; a person then decides the remaining items. A version written after a `design-gap` gets one review of its own.
@@ -335,7 +313,7 @@ Common mistakes:
 
 | Mistake | What happens | Fix |
 | --- | --- | --- |
-| Reviewing an uncommitted proposal | The review cannot be tied to a version | Commit first, pass the SHA |
+| Reviewing with uncommitted changes | The review skill stops and writes nothing | Commit with the lines its `Next:` gives, then run the same command |
 | Running the reviewer in your working tree | It may touch files you are editing | Use a clean checkout or a worktree |
-| Asking the reviewer to "improve" the proposal | It rewrites instead of reviewing | Ask for findings only |
-| Running `impl-author` or `impl-review` before approval | The skill stops | Create `proposal-approved.md` yourself after sign-off and set `state: approved` |
+| Asking the reviewer to "improve" the proposal | It rewrites instead of reviewing | Run the bare command; it writes findings only |
+| Running `implementation-author` or `implementation-review` before approval | The skill stops | Create `proposal-approved.md` yourself after sign-off and set `state: approved` |
