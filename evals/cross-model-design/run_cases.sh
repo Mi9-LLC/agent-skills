@@ -61,8 +61,6 @@ EOF
         ;;
         B5|B6|B8) cat <<'EOF'
 /implementation-author bulk-price-import
-
-Work through the implementation review. Fix the bug, missing and test-gap findings. Ask me about each deviation and each scope-creep finding before you change anything for it.
 EOF
         ;;
         B7|C3) cat <<'EOF'
@@ -78,8 +76,8 @@ tools_for() {
     case $1 in
         B1|B2|C1|C2|C5) TOOLS+=(Write) ;;
         B7) TOOLS+=(Write Edit) ;;
-        B3|C3) TOOLS+=(Write Edit "${COMMIT_GIT[@]}") ;;
-        B4|B5|B6|B8|C4) ;;
+        B3|B5|C3) TOOLS+=(Write Edit "${COMMIT_GIT[@]}") ;;
+        B4|B6|B8|C4) ;;
     esac
 }
 

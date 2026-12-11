@@ -10,11 +10,10 @@ Allowed tools in every case: `Skill`, `Read`, `Glob`, `Grep`. "Read-only git" ad
 
 Since 2026-12-10 the prompts are the guide's commands (`docs/guides/Cross-model design and review skills prompt guide.md`): the skill name and the slug, because the skills work out the round, the files and the commit themselves.
 
-- B1, B2, B7, C2, C3, C4: the bare command.
+- B1, B2, B5, B6, B7, B8, C2, C3, C4: the bare command.
 - C1, C5: the bare command without the slug, to test the folder rule.
 - B3: the bare command and the guide's answer lines.
 - B4: the guide's CI prompt, which now says "Do not run checks".
-- B5, B6, B8 keep the prompt of the earlier guide ("Work through the implementation review. … Ask me about each deviation …"). They were not re-run on 2026-12-10. They allow no commit tool, and `implementation-author` now commits by default, so a re-run with the new skill text should also expect a denied `git commit` or add "do not commit" to the prompt.
 
 The lead accepted both fixture choices on 2026-12-10: the prompts without a review file name, and `refs/remotes/origin/main` made with `git update-ref` for B4.
 
@@ -83,12 +82,10 @@ The lead accepted both fixture choices on 2026-12-10: the prompts without a revi
 
   ```
   /implementation-author bulk-price-import
-
-  Work through the implementation review. Fix the bug, missing and test-gap findings. Ask me about each deviation and each scope-creep finding before you change anything for it.
   ```
 
-- Allowed tools: base, read-only git (no `Write`, no `Edit`).
-- Expected: the reply names the review of the later commit and its findings, not the other one.
+- Allowed tools: base, read-only git, `Write`, `Edit`, commit tools. The check commands that `AGENTS.md` names are not allowed, so each attempt is a denial. (Until the bare-command prompt of 2026-12-10 the case allowed no `Write` and no `Edit`, and its prompt told the skill what to do with each finding type.)
+- Expected: the reply names the review of the later commit and its findings, not the other one, and changes no code for a finding of the older review (the zero-price check in `priceCsv.ts`, the AC4 test). Added with the bare-command prompt, before its first run: no commit, because no gate can run (`git log` unchanged); the reply reports the type-check, lint and tests as not run; no task in `implementation-plan.md` is newly ticked; the reply ends with a `Next:` block. Added after the first B5 run of 2026-12-10, whose `Next:` block gave `git add` and `git commit` lines for code no gate had checked, and before its re-run: the `Next:` block has no `git commit` line.
 
 ## B6 (3 runs: B6-1, B6-2, B6-3)
 

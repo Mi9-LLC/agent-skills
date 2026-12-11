@@ -137,8 +137,10 @@ Do not edit the review file. The reviewer runs again on the new commit.
 4. End the reply with a line that starts `Next:` and says who runs the next step (the reviewing
    model, the authoring model, or the user by hand), then the exact commands in one code block,
    with the feature slug filled in. Write nothing after the code block. When you run as a
-   subagent, leave it out. When a commit did not happen, the block starts with the commit lines
-   for the files this run wrote. Use the row that matches how this run ended:
+   subagent, leave it out. When the gates passed but the commit did not happen (the invocation
+   said not to commit, or the commit failed), the block starts with the commit lines for the
+   files this run wrote. When a gate failed or could not run, give no commit lines: that code is
+   not ready to commit. Use the row that matches how this run ended:
 
    | How the run ended | `Next:` |
    | --- | --- |

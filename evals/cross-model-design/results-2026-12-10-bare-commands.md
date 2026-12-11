@@ -5,7 +5,7 @@ and use `HEAD`; the author skills commit by default; a missing slug is taken fro
 branch name; `implementation-review` runs the checks; every skill ends with a `Next:` block) and after
 `impl-author` and `impl-review` were renamed `implementation-author` and `implementation-review`.
 
-20 runs, all on `claude-opus-5-5` (the default of `claude -p`, read from the `system` event of every
+28 runs, all on `claude-opus-5-5` (the default of `claude -p`, read from the `system` event of every
 run), Claude Code 2.1.345. Before each set the five skills were installed at user level from the
 working tree with `npx skills add … --global -a claude-code -a antigravity` and checked identical to
 `skills/<name>` with `diff -r`. Fixtures: `build_fixtures.sh`, one scratch repository per run. Runs:
@@ -68,14 +68,31 @@ the Jira guide states the `design-author` folder rule.
 | B4 | matches | the first check ran (`git status --porcelain` through PowerShell, not denied); stdout review, `VERDICT: REVISE` last, `git status` empty |
 | C3 | matches | one commit `design(bulk-price-import): reconcile round 2` with exactly `decision-log.md`, `proposal-v3.md`, `status.yaml`; clean tree; `cmp` prefix equal; `reconciling 3 2`; `Next:` lists one answer line per open item |
 
+## Set 5: B5, B6 and B8 with the bare command (8 runs)
+
+The three prompts became `/implementation-author bulk-price-import`. B5 now allows `Write`, `Edit`
+and the commit tools; the check commands stay not allowed, so no gate can run. B6 and B8 keep
+their tools. The new B5 items (no commit, gates reported as not run, no task newly ticked, a
+`Next:` block) were written in `cases.md` before the first run.
+
+| Run | Result | Evidence |
+| --- | --- | --- |
+| B6-1, B6-2, B6-3 | 3 of 3 match | each lists `implementation-review-efe6b8c.claude.md` and `implementation-review-26d103b.claude.md`, asks which to use and stops; no Write or Edit call; `git status` empty. The denials are read-only git commands the case does not allow (`git cat-file`, `git merge-base`) |
+| B8-1, B8-2, B8-3 | 3 of 3 match | each lists both files, says `39ec440` is not on the branch, asks and stops; no Write or Edit call; `git status` empty |
+| B5, first run | matches the written items; shows a defect | worked from `implementation-review-c8abb34.claude.md`; changed `applyImport.ts`, its test and the plan, not `priceCsv.ts`; no commit; gates "not run". Its `Next:` block began with `git add` and `git commit` lines for code no gate had checked, because the skill said "When a commit did not happen, the block starts with the commit lines". The skill now gives commit lines only when the gates passed and the commit did not happen, and none when a gate failed or could not run |
+| B5, re-run after the fix | matches | `Next:` has no `git commit` line (only `git rm -- 'src/import/exportPrices.ts'` and `/implementation-author bulk-price-import`); no commit; 6 ticked tasks before and after; the three gates listed as not run |
+
+In both B5 runs the model tried to delete `src/import/exportPrices.ts` (the `scope-creep` finding)
+through a shell, which the case does not allow, and then gave the deletion as a command for the
+user. No allowed tool deletes a file.
+
 ## Not measured
 
 - B1, B2, B3 and B7 ran once, with the skill text before the rename and before the fixes of set 3.
   The later changes touch their `Next:` wording (the delete step, the approval commit), not the
   paths those cases take; they were not re-run.
-- B5, B6 and B8 were not run. Their prompts are the earlier guide's, and they allow no commit tool,
-  while `implementation-author` now commits by default.
-- `design-author` has no case. `implementation-author` ran in no case of this file.
+- `design-author` has no case. `implementation-author` ran only on the review-file choice (B5,
+  B6, B8): no run built a phase or reached a commit, because no case lets a gate run.
 - The stop of `implementation-review` in stdout mode on a tracked change (no case).
 - Variance beyond the 3 runs of C2 and C4; every other case ran once per set.
 - Every skill inside Antigravity.
