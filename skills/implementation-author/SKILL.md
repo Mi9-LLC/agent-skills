@@ -58,9 +58,9 @@ each acceptance criterion with a test.
   that touches a real environment.
 - When the code cannot follow the design, stop. Name the design section, the obstacle, and the
   options, and ask. Do not record an approval yourself. If the user accepts a different
-  approach, they change `proposal-approved.md` first, and you then build what it says. If the
-  obstacle is a flaw in the design itself, it goes back to the design cycle; do not redesign
-  in code.
+  approach, they change `proposal-approved.md` and commit it first, and you then build what it
+  says. If the obstacle is a flaw in the design itself, it goes back to the design cycle; do
+  not redesign in code.
 
 ## Output 1: `implementation-plan.md`
 
@@ -110,23 +110,28 @@ When the feature folder has an `implementation-review-<short-sha>.<model>.md` fi
 findings of the newest one (see "Inputs") by type:
 
 - `bug`, `missing`, `test-gap`: fix them.
-- `deviation`: ask the user. Either you change the code back to the design, or they update
-  `proposal-approved.md`.
-- `scope-creep`: remove the code, unless the user decides to keep it and updates
-  `proposal-approved.md`.
+- `deviation`: ask the user. Either you change the code back to the design, or they update and
+  commit `proposal-approved.md`. When `proposal-approved.md` already specifies what the code
+  does, the deviation is settled.
+- `scope-creep`: remove the code, unless `proposal-approved.md` now calls for it, or the user
+  decides to keep it and updates and commits `proposal-approved.md`.
 - `design-gap`: do not fix it in code. Tell the user it goes back to the design cycle by hand:
   the corrected design is saved as the next `proposal-vN.md`, reviewed with `design-review`,
-  and approved again before you build it.
+  and approved again before you build it. When `proposal-approved.md` already addresses the gap
+  (for example after those steps), do not stop on it again: update `implementation-plan.md` for
+  the changed design and build any tasks it adds or changes.
 
 Do not edit the review file. The reviewer runs again on the new commit.
 
 ## Finish
 
-1. Set `state: implementing` in `status.yaml` when the first phase starts. Change no other
-   field.
+1. Set `state: implementing` in `status.yaml` when implementation starts or resumes from
+   `approved`. Change no other field.
 2. Commit each phase whose gates passed, and the fixes for review findings once their gates
    pass, together with `implementation-plan.md` and `status.yaml`, unless the invocation says
    not to commit (on the base branch, see "Hard rules"). Running this skill is the request to
+   commit. When this run wrote no files (for example when `proposal-approved.md` already
+   settled the remaining review findings and no code or plan change was needed), make no
    commit. Stage only the files this run wrote, each by its path (`git add -- '<path>'`), never
    `git add -A` or `git add .`. Follow the repository's commit message rules and let its hooks
    run. If the commit fails, report the error and leave the files uncommitted; never retry with
@@ -147,7 +152,7 @@ Do not edit the review file. The reviewer runs again on the new commit.
    | Stopped: no `proposal-approved.md` | the user approves by hand (saves the accepted version as `proposal-approved.md`, sets `state: approved` in `status.yaml`, and commits both), then runs `/implementation-author <feature>` again |
    | Stopped to ask which folder | `/implementation-author` followed by the slug of the folder the user picks |
    | Stopped to ask (no approved state, unsettled decision-log items, which review to use, an obstacle, a deviation) | in the authoring model: `/implementation-author <feature>`, followed by a line for the user's answer |
-   | A `design-gap` finding | the four steps the user does by hand: save the corrected design as the next `proposal-vN.md` with an entry in `decision-log.md`; set `proposal_version` and `state: drafted` in `status.yaml` and commit; run `/design-review <feature>` in the reviewing model (and `/design-reconcile <feature>` when the verdict is not `ACCEPT`); approve the result as `proposal-approved.md`, set `state: approved` and commit both, and run `/implementation-author <feature>` |
+   | Stopped on an unsettled `design-gap` finding | the four steps the user does by hand: save the corrected design as the next `proposal-vN.md` with an entry in `decision-log.md`; set `proposal_version` and `state: drafted` in `status.yaml` and commit; run `/design-review <feature>` in the reviewing model (and `/design-reconcile <feature>` when the verdict is not `ACCEPT`); approve the result as `proposal-approved.md`, set `state: approved` and commit both, and run `/implementation-author <feature>` |
    | A gate could not run | the command that makes it runnable, when you know it, then `/implementation-author <feature>` |
    | Phases left | in the authoring model: `/implementation-author <feature>` |
    | Every phase done, or the review findings fixed | in the reviewing model: `/implementation-review <feature>` |

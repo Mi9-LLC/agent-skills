@@ -26,7 +26,7 @@ wrote it, and accepting a finding because another model said it.
   HEAD`). If more than one folder fits, or none, list the folders and ask. Name the folder you
   used in the reply. Folder: `docs/design/<feature>/`.
 - `brief.md`, the highest-numbered `proposal-vN.md`, and every `review-vN.*.md` for that same N.
-- `decision-log.md` if it exists (earlier rounds).
+- `decision-log.md` (earlier rounds) and `status.yaml`, if they exist.
 - `AGENTS.md` and any source file a finding or the proposal cites.
 
 If there is no review file for the current proposal version, stop and say so. The one exception
