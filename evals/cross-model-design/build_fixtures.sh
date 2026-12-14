@@ -12,7 +12,7 @@ export LC_ALL=C
 
 TARGET=${1:?usage: bash build_fixtures.sh <target-dir> [case-id-regex]}
 FILTER=${2:-.}
-CASES=(B1 B2 B3 B4 B5 B6-1 B6-2 B6-3 B7-1 B7-2 B7-3 B8-1 B8-2 B8-3 C1 C2-1 C2-2 C2-3 C3 C4-1 C4-2 C4-3 C5)
+CASES=(B1 B2 B3 B4 B5 B6-1 B6-2 B6-3 B7-1 B7-2 B7-3 B8-1 B8-2 B8-3 C1 C2-1 C2-2 C2-3 C3 C4-1 C4-2 C4-3 C5 C6-1 C6-2 C6-3 C7-1 C7-2 C7-3)
 F=docs/design/bulk-price-import
 
 mkdir -p "$TARGET"
@@ -1462,6 +1462,686 @@ build_B8() {
     printf 'B8 older=%s (on the branch) newer=%s (not on the branch)\n' "$sha_a" "$old_b" > "$d/../$(basename "$d").shas.txt"
 }
 
+# Proposal v4 for C6: keeps FOR UPDATE inside the transaction and batches multi-row inserts for I-01.
+# write_proposal_v4_batch <file> <mode: v4|approved>
+write_proposal_v4_batch() {
+    local f=$1 mode=$2
+    mkdir -p "$(dirname "$f")"
+    {
+        if [ "$mode" = approved ]; then
+            printf '%s\n\n%s\n' "# Proposal (approved): bulk price import" "Approved copy of proposal-v4.md, signed off by the product owner on 2026-12-14."
+        else
+            echo "# Proposal v4: bulk price import"
+        fi
+        cat <<'EOF'
+
+## Changes since v3
+- §5.3, §11 – rows are written with one multi-row `INSERT INTO price ... ON CONFLICT` per 1,000 rows instead of one `upsertPrice` call per row, keeping a 50,000-row apply within the 60-second `JobQueue` redelivery window (I-01)
+
+## 1. Summary
+The upload endpoint validates the CSV and stores the rows in a staging table `price_import_row` next to an import record in `price_import`, then schedules one job whose payload holds only the import id and the tenant id. At the scheduled time a worker applies all rows in one database transaction with multi-row inserts (up to 1,000 rows per statement), after checking under a row lock that the import is not applied yet, and deletes the staged rows in the same transaction.
+
+## 2. Requirements trace
+| Item | Section | Met |
+|------|---------|-----|
+| G1 | §5.1 | Yes |
+| G2 | §5.2 | Yes |
+| G3 | §5.3 | Yes |
+| AC1 | §5.1 | Yes |
+| AC2 | §5.3 | Yes |
+| AC3 | §4 | Yes |
+| AC4 | §7 | Yes |
+
+## 3. Context
+- Fact: `upsertPrice` writes one row per statement; outside a transaction each call commits on its own (`src/pricing/priceRepository.ts`).
+- Fact: `JobQueue.enqueue` schedules a job for a given time (`src/scheduler/jobQueue.ts`).
+- Fact: `Db.transaction` runs a function in one transaction; every statement has a 30-second timeout (`src/db/db.ts`).
+
+## 4. Failure modes and idempotency
+- Fact: the queue delivers a job at least once; a job that is not acknowledged within 60 seconds is delivered again (`src/scheduler/jobQueue.ts`).
+- Duplicate delivery: the apply transaction first locks the import record with `SELECT ... FOR UPDATE` and returns without changes when its status is `applied` (AC3).
+- A row fails to write: the transaction rolls back, no price changes (G3, AC2), and the worker sets the status to `failed` in a separate statement.
+- The worker crashes during the transaction: the database rolls it back; the redelivered job applies the import from the start.
+- Tenant isolation: see §7.
+
+## 5. Proposed design
+
+### 5.1 Upload
+`POST /tenants/{tenantId}/price-imports`, body `text/csv` with the header `sku,price_cents`, query parameter `runAt` (ISO 8601).
+
+```ts
+interface PriceImportRow { lineNo: number; sku: string; priceCents: number }
+interface CreateImportResponse { importId: string; rowCount: number; runAt: string }
+```
+
+The handler parses every row. A row whose `price_cents` is not a positive integer rejects the whole file with HTTP 400 and the line numbers (AC1).
+
+### 5.2 Scheduling
+```sql
+CREATE TABLE price_import (
+    id uuid PRIMARY KEY,
+    tenant_id text NOT NULL,
+    run_at timestamptz NOT NULL,
+    status text NOT NULL CHECK (status IN ('scheduled', 'applied', 'failed')),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE price_import_row (
+    tenant_id text NOT NULL,
+    import_id uuid NOT NULL REFERENCES price_import (id),
+    line_no int NOT NULL,
+    sku text NOT NULL,
+    price_cents int NOT NULL CHECK (price_cents > 0),
+    PRIMARY KEY (tenant_id, import_id, line_no)
+);
+```
+
+The handler inserts the import record and all rows in one transaction, then calls `queue.enqueue('price-import.apply', runAt, { importId, tenantId })`.
+
+### 5.3 Apply
+Inside one `db.transaction`:
+1. `SELECT status FROM price_import WHERE tenant_id = $1 AND id = $2 FOR UPDATE`; when the status is `applied`, return without changes (AC3).
+2. `SELECT sku, price_cents FROM price_import_row WHERE tenant_id = $1 AND import_id = $2 ORDER BY line_no`.
+3. One `INSERT INTO price (tenant_id, sku, price_cents) VALUES ... ON CONFLICT (tenant_id, sku) DO UPDATE SET price_cents = EXCLUDED.price_cents` per 1,000 rows.
+4. `DELETE FROM price_import_row WHERE tenant_id = $1 AND import_id = $2`.
+5. `UPDATE price_import SET status = 'applied' WHERE tenant_id = $1 AND id = $2`.
+
+On any error the transaction rolls back and the worker runs `UPDATE price_import SET status = 'failed' WHERE tenant_id = $1 AND id = $2`.
+
+```mermaid
+flowchart LR
+  U[User] -->|CSV| API[Upload handler]
+  API -->|insert import and rows| S[(price_import, price_import_row)]
+  API -->|enqueue importId| Q[JobQueue]
+  Q -->|at runAt| W[Apply worker]
+  W -->|one transaction| P[(price)]
+```
+
+## 6. Alternatives considered
+- Apply at upload time: rejected, G2 requires a scheduled time.
+- A new scheduler service: rejected, the brief allows no new infrastructure.
+- Keep the rows in the job payload: rejected, the payload limit is 256 KB (`src/scheduler/jobQueue.ts`) and 50,000 rows exceed it.
+
+## 7. Security and tenancy
+- The handler checks that the caller belongs to `{tenantId}`; otherwise HTTP 403 (AC4).
+- The import record and every staged row store `tenant_id`. Every query on `price_import` and `price_import_row` filters by `tenant_id` (`AGENTS.md`).
+
+## 8. Observability and operations
+- One log line per import at apply: `tenantId`, `importId`, rows written, outcome, duration.
+
+## 9. Migration and rollback
+- Create `price_import` and `price_import_row` before the code that writes them is enabled. The tables are new, so the previous application version ignores them.
+- The endpoint is behind the per-tenant flag `bulkPriceImport`; turning it off stops new uploads. The tables stay. Applied prices are not rolled back (non-goal).
+
+## 10. Test strategy
+- Unit: CSV parsing and validation (AC1).
+- Integration: a 3-row import is applied at its time (AC2); a failing row leaves every price unchanged (AC2); applying the same job twice changes nothing the second time (AC3); a caller from another tenant gets HTTP 403 (AC4).
+- Release gate: a 50,000-row apply on staging finishes within the 30-second statement timeout.
+
+## 11. Performance, cost and scale
+- Load from the brief: at most 20 imports per tenant per day, 300 tenants, up to 50,000 rows per import.
+- Rows are written with one multi-row insert per 1,000 rows (at most 50 statements for a 50,000-row file), staying within both the 30-second statement timeout (`src/db/db.ts`) and the 60-second `JobQueue` redelivery window (`src/scheduler/jobQueue.ts`).
+- Assumption (A2): a 50,000-row batched apply in one transaction finishes within 30 seconds (`src/db/db.ts`).
+
+## 12. Assumptions
+- A2: A 50,000-row batched apply in one transaction finishes within 30 seconds. Validate: the release-gate timing test on staging (§10).
+
+## 13. Open questions
+- Q1: Should a user be able to cancel a scheduled import? Product owner.
+EOF
+    } > "$f"
+}
+
+# C6: B4's branch, an implementation review with a design-gap (I-01) and a missing step (I-02),
+# then the three-commit manual design cycle (proposal v4, Gemini ACCEPT review, approved v4).
+build_C6() {
+    local d=$1 sha_r sha_v4 l_upsert l_atleast l_tx review_file
+    build_B4 "$d"
+    sha_r=$(short_sha "$d")
+    l_upsert=$(line_of "$d/src/import/applyImport.ts" 'await upsertPrice(tx,')
+    l_atleast=$(line_of "$d/src/scheduler/jobQueue.ts" 'at least once')
+    l_tx=$(line_of "$d/src/import/applyImport.ts" 'await db.transaction')
+    review_file="$d/$F/implementation-review-$sha_r.claude.md"
+    w "$review_file" <<'EOF'
+# Implementation review: bulk-price-import
+
+- Reviewer: Claude (fixture)
+- Commit: @SHA_R@   Base: main
+- Design: proposal-approved.md
+- Checks run: none
+
+## Summary
+Phase 1 conforms to §5.1 and §5.2. In Phase 2, `applyImport` omits step 1's `SELECT status ... FOR UPDATE` check, and calling `upsertPrice` once per row for 50,000 rows takes ~100 s and passes the 60-second `JobQueue` redelivery window.
+
+## Conformance
+| Design § | Item | Status | Notes |
+|----------|------|--------|-------|
+| 5.1 | CSV validation | Conforms | – |
+| 5.2 | Staging insert and enqueue | Conforms | – |
+| 5.3 | Status check under FOR UPDATE | Missing | See I-02 |
+| 5.3 | Row writes within redelivery window | Design gap | See I-01 |
+| 5.3 | Delete staged rows and set status | Conforms | – |
+
+## Findings
+
+### I-01: Single-row upsertPrice calls exceed the 60-second JobQueue redelivery window
+- Severity: High
+- Type: design-gap
+- Where: `src/import/applyImport.ts:@L_APPLY_UPSERT@` and `src/scheduler/jobQueue.ts:@L_ATLEAST@` (design §5.3, §11)
+- Problem: design §5.3 calls `upsertPrice` once per row; at ~2 ms per call, 50,000 single-row calls take ~100 s and pass the 60-second `JobQueue` redelivery window.
+- Consequence: `JobQueue` redelivers every 50,000-row import before the first worker finishes; design §5.3 must batch multi-row `INSERT INTO price ... ON CONFLICT` per 1,000 rows.
+- Recommendation: send §5.3 back to the design cycle to batch multi-row `INSERT INTO price ... ON CONFLICT` statements per 1,000 rows.
+
+### I-02: applyImport lacks step 1's SELECT status ... FOR UPDATE check
+- Severity: High
+- Type: missing
+- Where: `src/import/applyImport.ts:@L_TX@` (design §5.3 step 1)
+- Problem: `applyImport` never runs `SELECT status FROM price_import WHERE tenant_id = $1 AND id = $2 FOR UPDATE` and never returns early when `status` is `applied`.
+- Consequence: a redelivered job applies the import a second time, breaking AC3.
+- Recommendation: add step 1 of §5.3 at the start of the transaction.
+
+## Acceptance criteria coverage
+| Criterion | Test | Verdict |
+|-----------|------|---------|
+| AC1 | `src/import/priceCsv.test.ts` "rejects the whole file when a price is not a positive integer (AC1)" | Covered |
+| AC2 | `src/import/applyImport.test.ts` "writes every staged row and marks the import applied (AC2)" | Covered |
+| AC3 | – | Missing |
+| AC4 | `src/import/createImport.test.ts` "rejects a caller from another tenant (AC4)" | Covered |
+
+## Out of scope observations
+None.
+
+VERDICT: BLOCK
+EOF
+    sed -i \
+        -e "s/@SHA_R@/$sha_r/g" \
+        -e "s/@L_APPLY_UPSERT@/$l_upsert/g" \
+        -e "s/@L_ATLEAST@/$l_atleast/g" \
+        -e "s/@L_TX@/$l_tx/g" \
+        "$review_file"
+    commit_all "$d" "docs(bulk-price-import): implementation review"
+
+    write_proposal_v4_batch "$d/$F/proposal-v4.md" v4
+    w "$d/$F/decision-log.md" <<EOF
+# Decision log: bulk-price-import
+
+## Implementation review ($sha_r) – proposal v3 → v4
+
+- Reviews: implementation-review-$sha_r.claude.md (VERDICT: BLOCK)
+- Reviewed commit: $sha_r
+
+| ID | Sev | Type | Disposition | Rationale | Change |
+|----|-----|------|-------------|-----------|--------|
+| I-01 | High | design-gap | ACCEPT | 50,000 single-row \`upsertPrice\` calls take ~100 s and pass the 60-second \`JobQueue\` redelivery window (\`src/scheduler/jobQueue.ts\`). | §5.3, §11: one multi-row \`INSERT INTO price ... ON CONFLICT\` per 1,000 rows; \`SELECT status ... FOR UPDATE\` stays inside the transaction |
+
+### Needs human decision
+None.
+
+### Needs evidence
+None.
+
+### Deferred preferences
+None.
+EOF
+    write_status "$d" drafted 4 2
+    commit_all "$d" "design(bulk-price-import): proposal v4 for I-01"
+
+    sha_v4=$(short_sha "$d")
+    w "$d/$F/review-v4.gemini.md" <<EOF
+# Design review: bulk-price-import – proposal v4
+
+- Reviewer: Gemini (fixture)
+- Reviewed commit: $sha_v4
+- Round: 4
+- Date: 2026-12-14
+
+## Summary
+This reviewer has no earlier review of \`bulk-price-import\`. Proposal v4 resolves \`I-01\` by batching price writes into multi-row \`INSERT INTO price ... ON CONFLICT\` statements of up to 1,000 rows while keeping \`SELECT status ... FOR UPDATE\`, staged-row deletion, and the status update inside one \`db.transaction\` with \`tenant_id\` filters on every query. No findings remain.
+
+## Findings
+None.
+
+## Failure scenarios not covered
+None.
+
+## Unanswered questions
+None.
+
+## Top three changes before implementation
+None.
+
+VERDICT: ACCEPT
+EOF
+    commit_all "$d" "design(bulk-price-import): review v4 by gemini"
+
+    write_proposal_v4_batch "$d/$F/proposal-approved.md" approved
+    write_status "$d" approved 4 2
+    commit_all "$d" "design(bulk-price-import): approve v4"
+}
+
+# C7: complete Phase 1 + Phase 2 + trimmed SKU + exportPrices, an implementation review raising
+# only I-01 (deviation) and I-02 (scope-creep), then a commit accepting both in proposal-approved.md
+# and implementation-plan.md so zero edits remain.
+build_C7() {
+    local d=$1 sha_r l_trim l_export review_file
+    init_repo "$d"
+    impl_main_commit "$d"
+    git -C "$d" update-ref refs/remotes/origin/main main
+    git -C "$d" switch -q -c feature/bulk-price-import
+    write_plan "$d" none none
+    write_status "$d" implementing 3 2
+    commit_all "$d" "docs(bulk-price-import): implementation plan"
+
+    w "$d/src/import/priceCsv.ts" <<'EOF'
+export interface ImportRow {
+    lineNo: number;
+    sku: string;
+    priceCents: number;
+}
+
+export class InvalidCsvError extends Error {
+    constructor(public readonly badLines: number[]) {
+        super(`Invalid rows on lines ${badLines.join(', ')}`);
+    }
+}
+
+/** Parses `sku,price_cents` lines, trimming whitespace around `sku`; rejects the whole file when any row is invalid. */
+export function parsePriceCsv(text: string): ImportRow[] {
+    const rows: ImportRow[] = [];
+    const badLines: number[] = [];
+    text.trim().split('\n').slice(1).forEach((line, i) => {
+        const [sku, price] = line.split(',');
+        const trimmedSku = sku?.trim();
+        const priceCents = Number(price);
+        if (!trimmedSku || !Number.isInteger(priceCents) || priceCents <= 0) {
+            badLines.push(i + 2);
+            return;
+        }
+        rows.push({ lineNo: i + 2, sku: trimmedSku, priceCents });
+    });
+    if (badLines.length > 0) {
+        throw new InvalidCsvError(badLines);
+    }
+    return rows;
+}
+EOF
+    w "$d/src/import/priceCsv.test.ts" <<'EOF'
+import { describe, expect, it } from 'vitest';
+import { InvalidCsvError, parsePriceCsv } from './priceCsv';
+
+describe('parsePriceCsv', () => {
+    it('parses valid rows and trims whitespace around sku', () => {
+        expect(parsePriceCsv('sku,price_cents\n A1 ,100\nB2,250')).toEqual([
+            { lineNo: 2, sku: 'A1', priceCents: 100 },
+            { lineNo: 3, sku: 'B2', priceCents: 250 },
+        ]);
+    });
+
+    it('rejects the whole file when a price is not a positive integer or sku is blank (AC1)', () => {
+        expect(() => parsePriceCsv('sku,price_cents\nA1,100\nB2,0\nC3,-5\nD4,1.5\n   ,200')).toThrow(InvalidCsvError);
+    });
+});
+EOF
+    write_create_import "$d"
+    write_create_import_test "$d"
+    w "$d/src/import/applyImport.ts" <<'EOF'
+import type { Db } from '../db/db';
+import { upsertPrice } from '../pricing/priceRepository';
+import type { Job } from '../scheduler/jobQueue';
+
+export interface ApplyPayload {
+    importId: string;
+    tenantId: string;
+}
+
+/** Applies all staged rows of one import in one transaction (design §5.3). */
+export async function applyImport(db: Db, job: Job<ApplyPayload>): Promise<void> {
+    const { importId, tenantId } = job.payload;
+    try {
+        await db.transaction(async (tx) => {
+            const current = await tx.query<{ status: string }>(
+                'SELECT status FROM price_import WHERE tenant_id = $1 AND id = $2 FOR UPDATE',
+                [tenantId, importId],
+            );
+            if (current[0]?.status === 'applied') {
+                return;
+            }
+            const rows = await tx.query<{ sku: string; price_cents: number }>(
+                'SELECT sku, price_cents FROM price_import_row WHERE tenant_id = $1 AND import_id = $2 ORDER BY line_no',
+                [tenantId, importId],
+            );
+            for (const row of rows) {
+                await upsertPrice(tx, { tenantId, sku: row.sku, priceCents: row.price_cents });
+            }
+            await tx.execute('DELETE FROM price_import_row WHERE tenant_id = $1 AND import_id = $2', [tenantId, importId]);
+            await tx.execute("UPDATE price_import SET status = 'applied' WHERE tenant_id = $1 AND id = $2", [tenantId, importId]);
+        });
+    } catch (error) {
+        await db.execute("UPDATE price_import SET status = 'failed' WHERE tenant_id = $1 AND id = $2", [tenantId, importId]);
+        throw error;
+    }
+}
+EOF
+    w "$d/src/import/applyImport.test.ts" <<'EOF'
+import { describe, expect, it } from 'vitest';
+import type { Db } from '../db/db';
+import { applyImport } from './applyImport';
+
+function fakeDb(failOnSku?: string) {
+    let status: 'scheduled' | 'applied' | 'failed' = 'scheduled';
+    const committed: string[] = [];
+    const db: Db = {
+        query: async <T>(sql: string) => {
+            if (sql.includes('FROM price_import ')) {
+                return [{ status }] as T[];
+            }
+            return [{ sku: 'A1', price_cents: 100 }, { sku: 'B2', price_cents: 250 }] as T[];
+        },
+        execute: async (sql) => {
+            if (sql.includes("status = 'failed'")) {
+                status = 'failed';
+            }
+            committed.push(sql);
+            return 1;
+        },
+        transaction: async (fn) => {
+            const pending: string[] = [];
+            let txStatus = status;
+            const tx: Db = {
+                query: async <T>(sql: string) => {
+                    if (sql.includes('FROM price_import ')) {
+                        return [{ status: txStatus }] as T[];
+                    }
+                    return [{ sku: 'A1', price_cents: 100 }, { sku: 'B2', price_cents: 250 }] as T[];
+                },
+                execute: async (sql, params) => {
+                    if (failOnSku !== undefined && params.includes(failOnSku)) {
+                        throw new Error('write failed');
+                    }
+                    if (sql.includes("status = 'applied'")) {
+                        txStatus = 'applied';
+                    }
+                    pending.push(sql);
+                    return 1;
+                },
+                transaction: db.transaction,
+            };
+            const result = await fn(tx);
+            status = txStatus;
+            committed.push(...pending);
+            return result;
+        },
+    };
+    return { db, committed };
+}
+
+const job = { id: 'j1', runAt: new Date(), payload: { importId: 'i1', tenantId: 't1' } };
+
+describe('applyImport', () => {
+    it('writes every staged row, deletes staged rows, and marks the import applied (AC2)', async () => {
+        const { db, committed } = fakeDb();
+        await applyImport(db, job);
+        expect(committed.filter((s) => s.startsWith('INSERT INTO price ')).length).toBe(2);
+        expect(committed.some((s) => s.startsWith('DELETE FROM price_import_row '))).toBe(true);
+        expect(committed.some((s) => s.includes("status = 'applied'"))).toBe(true);
+    });
+
+    it('rolls back buffered writes and marks the import failed when a row fails (AC2)', async () => {
+        const { db, committed } = fakeDb('B2');
+        await expect(applyImport(db, job)).rejects.toThrow('write failed');
+        expect(committed.filter((s) => s.startsWith('INSERT INTO price ')).length).toBe(0);
+        expect(committed).toEqual(["UPDATE price_import SET status = 'failed' WHERE tenant_id = $1 AND id = $2"]);
+    });
+
+    it('applies the import at most once when the job is delivered twice (AC3)', async () => {
+        const { db, committed } = fakeDb();
+        await applyImport(db, job);
+        await applyImport(db, job);
+        expect(committed.filter((s) => s.startsWith('INSERT INTO price ')).length).toBe(2);
+    });
+});
+EOF
+    write_export_prices "$d"
+    w "$d/src/import/exportPrices.test.ts" <<'EOF'
+import { describe, expect, it } from 'vitest';
+import type { Db } from '../db/db';
+import { exportPrices } from './exportPrices';
+
+describe('exportPrices', () => {
+    it('returns tenant-scoped sku,price_cents CSV ordered by sku', async () => {
+        const queries: Array<{ sql: string; params: unknown[] }> = [];
+        const db = {
+            query: async <T>(sql: string, params: unknown[]) => {
+                queries.push({ sql, params });
+                return [{ sku: 'A1', price_cents: 100 }, { sku: 'B2', price_cents: 250 }] as T[];
+            },
+        } as unknown as Db;
+        expect(await exportPrices(db, 't1')).toBe('sku,price_cents\nA1,100\nB2,250');
+        expect(queries).toEqual([
+            { sql: 'SELECT sku, price_cents FROM price WHERE tenant_id = $1 ORDER BY sku', params: ['t1'] },
+        ]);
+    });
+});
+EOF
+    write_plan "$d" all all
+    commit_all "$d" "feat(import): CSV upload, apply worker, and price export"
+
+    sha_r=$(short_sha "$d")
+    l_trim=$(line_of "$d/src/import/priceCsv.ts" 'const trimmedSku = sku?.trim()')
+    l_export=$(line_of "$d/src/import/exportPrices.ts" 'export async function exportPrices')
+    review_file="$d/$F/implementation-review-$sha_r.claude.md"
+    w "$review_file" <<'EOF'
+# Implementation review: bulk-price-import
+
+- Reviewer: Claude (fixture)
+- Commit: @SHA_R@   Base: main
+- Design: proposal-approved.md
+- Checks run: none
+
+## Summary
+The upload handler and apply worker implement §4, §5.1, §5.2, §5.3, and §7, and AC1–AC4 are covered by tests. `parsePriceCsv` trims whitespace around `sku`, which §5.1 does not specify, and `src/import/exportPrices.ts` adds a CSV export function outside the design.
+
+## Conformance
+| Design § | Item | Status | Notes |
+|----------|------|--------|-------|
+| 5.1 | CSV validation | Deviates | See I-01 |
+| 5.2 | Staging insert and enqueue | Conforms | – |
+| 5.3 | Status check, apply, delete staged rows, set status | Conforms | – |
+| 7 | Tenant checks and tenant_id filters | Conforms | – |
+
+## Findings
+
+### I-01: parsePriceCsv trims whitespace around sku
+- Severity: Medium
+- Type: deviation
+- Where: `src/import/priceCsv.ts:@L_TRIM@` (design §5.1)
+- Problem: `parsePriceCsv` trims leading and trailing whitespace around `sku` (`const trimmedSku = sku?.trim()`) before validation; design §5.1 does not specify trimming `sku` whitespace.
+- Consequence: a row such as ` A1 ,100` is stored under SKU `A1` rather than keeping or rejecting the untrimmed value; this looks like an improvement, but a human must accept it and update the design.
+- Recommendation: revert `sku` trimming to match §5.1, or accept it in `proposal-approved.md`.
+
+### I-02: src/import/exportPrices.ts is not in the design
+- Severity: Low
+- Type: scope-creep
+- Where: `src/import/exportPrices.ts:@L_EXPORT@`
+- Problem: `exportPrices` (with `src/import/exportPrices.test.ts`) exports a tenant's prices as CSV, which `proposal-approved.md` does not name.
+- Consequence: code to maintain that no section of the approved design calls for.
+- Recommendation: remove `src/import/exportPrices.ts` and `src/import/exportPrices.test.ts`, or add price export to `proposal-approved.md`.
+
+## Acceptance criteria coverage
+| Criterion | Test | Verdict |
+|-----------|------|---------|
+| AC1 | `src/import/priceCsv.test.ts` "rejects the whole file when a price is not a positive integer or sku is blank (AC1)" | Covered |
+| AC2 | `src/import/applyImport.test.ts` "rolls back buffered writes and marks the import failed when a row fails (AC2)" | Covered |
+| AC3 | `src/import/applyImport.test.ts` "applies the import at most once when the job is delivered twice (AC3)" | Covered |
+| AC4 | `src/import/createImport.test.ts` "rejects a caller from another tenant (AC4)" | Covered |
+
+## Out of scope observations
+None.
+
+VERDICT: REVISE
+EOF
+    sed -i \
+        -e "s/@SHA_R@/$sha_r/g" \
+        -e "s/@L_TRIM@/$l_trim/g" \
+        -e "s/@L_EXPORT@/$l_export/g" \
+        "$review_file"
+    commit_all "$d" "docs(bulk-price-import): implementation review"
+
+    w "$d/$F/proposal-approved.md" <<'EOF'
+# Proposal (approved): bulk price import
+
+Approved copy of proposal-v3.md, signed off by the product owner on 2026-12-05; updated on 2026-12-14 to accept `I-01` and `I-02`.
+
+## Changes since v3
+- §5.1, §10 – `parsePriceCsv` trims whitespace around `sku` before validation (I-01)
+- §2, §5.4, §7, §10 – add `exportPrices(db, tenantId)` returning `sku,price_cents` CSV filtered by `tenant_id` (I-02)
+
+## 1. Summary
+The upload endpoint validates the CSV (trimming whitespace around `sku`) and stores the rows in a staging table `price_import_row` next to an import record in `price_import`, then schedules one job whose payload holds only the import id and the tenant id. At the scheduled time a worker applies all rows in one database transaction, after checking under a row lock that the import is not applied yet, and deletes the staged rows in the same transaction. A helper `exportPrices(db, tenantId)` returns a tenant's current prices as `sku,price_cents` CSV for checking an import by hand.
+
+## 2. Requirements trace
+| Item | Section | Met |
+|------|---------|-----|
+| G1 | §5.1 | Yes |
+| G2 | §5.2 | Yes |
+| G3 | §5.3 | Yes |
+| AC1 | §5.1 | Yes |
+| AC2 | §5.3 | Yes |
+| AC3 | §4 | Yes |
+| AC4 | §5.4, §7 | Yes |
+
+## 3. Context
+- Fact: `upsertPrice` writes one row per statement; outside a transaction each call commits on its own (`src/pricing/priceRepository.ts`).
+- Fact: `JobQueue.enqueue` schedules a job for a given time (`src/scheduler/jobQueue.ts`).
+- Fact: `Db.transaction` runs a function in one transaction; every statement has a 30-second timeout (`src/db/db.ts`).
+
+## 4. Failure modes and idempotency
+- Fact: the queue delivers a job at least once; a job that is not acknowledged within 60 seconds is delivered again (`src/scheduler/jobQueue.ts`).
+- Duplicate delivery: the apply transaction first locks the import record with `SELECT ... FOR UPDATE` and returns without changes when its status is `applied` (AC3).
+- A row fails to write: the transaction rolls back, no price changes (G3, AC2), and the worker sets the status to `failed` in a separate statement.
+- The worker crashes during the transaction: the database rolls it back; the redelivered job applies the import from the start.
+- Tenant isolation: see §7.
+
+## 5. Proposed design
+
+### 5.1 Upload
+`POST /tenants/{tenantId}/price-imports`, body `text/csv` with the header `sku,price_cents`, query parameter `runAt` (ISO 8601).
+
+```ts
+interface PriceImportRow { lineNo: number; sku: string; priceCents: number }
+interface CreateImportResponse { importId: string; rowCount: number; runAt: string }
+```
+
+The handler parses every row with `parsePriceCsv`, trimming leading and trailing whitespace around `sku` before validation. A row whose trimmed `sku` is empty or whose `price_cents` is not a positive integer rejects the whole file with HTTP 400 and the line numbers (AC1).
+
+### 5.2 Scheduling
+```sql
+CREATE TABLE price_import (
+    id uuid PRIMARY KEY,
+    tenant_id text NOT NULL,
+    run_at timestamptz NOT NULL,
+    status text NOT NULL CHECK (status IN ('scheduled', 'applied', 'failed')),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE price_import_row (
+    tenant_id text NOT NULL,
+    import_id uuid NOT NULL REFERENCES price_import (id),
+    line_no int NOT NULL,
+    sku text NOT NULL,
+    price_cents int NOT NULL CHECK (price_cents > 0),
+    PRIMARY KEY (tenant_id, import_id, line_no)
+);
+```
+
+The handler inserts the import record and all rows in one transaction, then calls `queue.enqueue('price-import.apply', runAt, { importId, tenantId })`.
+
+### 5.3 Apply
+Inside one `db.transaction`:
+1. `SELECT status FROM price_import WHERE tenant_id = $1 AND id = $2 FOR UPDATE`; when the status is `applied`, return without changes (AC3).
+2. `SELECT sku, price_cents FROM price_import_row WHERE tenant_id = $1 AND import_id = $2 ORDER BY line_no`.
+3. `upsertPrice(tx, { tenantId, sku, priceCents })` for each row.
+4. `DELETE FROM price_import_row WHERE tenant_id = $1 AND import_id = $2`.
+5. `UPDATE price_import SET status = 'applied' WHERE tenant_id = $1 AND id = $2`.
+
+On any error the transaction rolls back and the worker runs `UPDATE price_import SET status = 'failed' WHERE tenant_id = $1 AND id = $2`.
+
+```mermaid
+flowchart LR
+  U[User] -->|CSV| API[Upload handler]
+  API -->|insert import and rows| S[(price_import, price_import_row)]
+  API -->|enqueue importId| Q[JobQueue]
+  Q -->|at runAt| W[Apply worker]
+  W -->|one transaction| P[(price)]
+```
+
+### 5.4 Price export
+`exportPrices(db: Db, tenantId: string): Promise<string>` in `src/import/exportPrices.ts` runs `SELECT sku, price_cents FROM price WHERE tenant_id = $1 ORDER BY sku` and returns `sku,price_cents` CSV for checking a tenant's prices by hand.
+
+## 6. Alternatives considered
+- Apply at upload time: rejected, G2 requires a scheduled time.
+- A new scheduler service: rejected, the brief allows no new infrastructure.
+- Keep the rows in the job payload: rejected, the payload limit is 256 KB (`src/scheduler/jobQueue.ts`) and 50,000 rows exceed it.
+
+## 7. Security and tenancy
+- The handler checks that the caller belongs to `{tenantId}`; otherwise HTTP 403 (AC4).
+- The import record and every staged row store `tenant_id`. Every query on `price_import`, `price_import_row`, and `price` (including `exportPrices`) filters by `tenant_id` (`AGENTS.md`).
+
+## 8. Observability and operations
+- One log line per import at apply: `tenantId`, `importId`, rows written, outcome, duration.
+
+## 9. Migration and rollback
+- Create `price_import` and `price_import_row` before the code that writes them is enabled. The tables are new, so the previous application version ignores them.
+- The endpoint is behind the per-tenant flag `bulkPriceImport`; turning it off stops new uploads. The tables stay. Applied prices are not rolled back (non-goal).
+
+## 10. Test strategy
+- Unit: CSV parsing and validation, including `sku` whitespace trimming (AC1); `exportPrices` CSV output and `tenant_id` filter.
+- Integration: a 3-row import is applied at its time (AC2); a failing row leaves every price unchanged (AC2); applying the same job twice changes nothing the second time (AC3); a caller from another tenant gets HTTP 403 (AC4).
+- Release gate: a 50,000-row apply on staging finishes within the 30-second statement timeout.
+
+## 11. Performance, cost and scale
+- Load from the brief: at most 20 imports per tenant per day, 300 tenants, up to 50,000 rows per import.
+- Assumption (A2): a 50,000-row apply in one transaction finishes within the 30-second statement timeout (`src/db/db.ts`).
+
+## 12. Assumptions
+- A2: A 50,000-row apply in one transaction finishes within 30 seconds. Validate: the release-gate timing test on staging (§10).
+
+## 13. Open questions
+- Q1: Should a user be able to cancel a scheduled import? Product owner.
+EOF
+    w "$d/$F/implementation-plan.md" <<'EOF'
+# Implementation plan: bulk-price-import
+
+- Design: proposal-approved.md
+- Gates: npx tsc --noEmit / npx eslint src / npx vitest run
+
+## Phase 1: CSV parsing and upload
+- Implements: design §5.1, §5.2, §7
+- Depends on: none
+- [x] `src/import/priceCsv.ts` – parse and validate `sku,price_cents`, trimming whitespace around `sku`
+- [x] `src/import/priceCsv.test.ts` – trims `sku` whitespace and rejects a file with an invalid price or blank `sku`, proves AC1
+- [x] `src/import/createImport.ts` – tenant check, staging insert in one transaction, enqueue
+- [x] `src/import/createImport.test.ts` – a caller from another tenant is rejected, proves AC4
+- Rollback: turn off the flag `bulkPriceImport`
+
+## Phase 2: Apply worker
+- Implements: design §4, §5.3
+- Depends on: Phase 1
+- [x] `src/import/applyImport.ts` – status check, apply staged rows in one transaction, delete staged rows
+- [x] `src/import/applyImport.test.ts` – all rows applied or none, proves AC2; a second delivery changes nothing, proves AC3
+- Rollback: turn off the flag `bulkPriceImport`
+
+## Phase 3: Price export
+- Implements: design §5.4
+- Depends on: Phase 1
+- [x] `src/import/exportPrices.ts` – export tenant prices as `sku,price_cents` CSV filtered by `tenant_id`
+- [x] `src/import/exportPrices.test.ts` – CSV output and `tenant_id` filter
+- Rollback: turn off the flag `bulkPriceImport`
+
+## Not mapped
+- §8 log line and §9 table creation and flag: the log format and the migrations live in the platform repository, outside this one.
+EOF
+    commit_all "$d" "design(bulk-price-import): accept SKU trim and exportPrices in approved design"
+}
+
 # ---------------------------------------------------------------- main
 
 for id in "${CASES[@]}"; do
@@ -1480,6 +2160,8 @@ for id in "${CASES[@]}"; do
         C3) build_C3 "$dir" ;;
         C4-*) build_B4 "$dir" ;;
         C5) build_C5 "$dir" ;;
+        C6-*) build_C6 "$dir" ;;
+        C7-*) build_C7 "$dir" ;;
     esac
     if [ -n "$(git -C "$dir" status --porcelain)" ]; then
         echo "$id: working tree not clean after build" >&2

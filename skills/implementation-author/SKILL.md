@@ -121,7 +121,9 @@ findings of the newest one (see "Inputs") by type:
   (for example after those steps), do not stop on it again: update `implementation-plan.md` for
   the changed design and build any tasks it adds or changes.
 
-Do not edit the review file. The reviewer runs again on the new commit.
+Do not edit the review file. When `proposal-approved.md` already settles every remaining finding
+and every task in `implementation-plan.md` is already ticked `[x]`, do not re-run the gates or edit
+any file: the reviewer runs the checks on the new commit.
 
 ## Finish
 
@@ -153,6 +155,6 @@ Do not edit the review file. The reviewer runs again on the new commit.
    | Stopped to ask which folder | `/implementation-author` followed by the slug of the folder the user picks |
    | Stopped to ask (no approved state, unsettled decision-log items, which review to use, an obstacle, a deviation) | in the authoring model: `/implementation-author <feature>`, followed by a line for the user's answer |
    | Stopped on an unsettled `design-gap` finding | the four steps the user does by hand: save the corrected design as the next `proposal-vN.md` with an entry in `decision-log.md`; set `proposal_version` and `state: drafted` in `status.yaml` and commit; run `/design-review <feature>` in the reviewing model (and `/design-reconcile <feature>` when the verdict is not `ACCEPT`); approve the result as `proposal-approved.md`, set `state: approved` and commit both, and run `/implementation-author <feature>` |
-   | A gate could not run | the command that makes it runnable, when you know it, then `/implementation-author <feature>` |
+   | A gate could not run on work this run built | the command that makes it runnable, when you know it, then `/implementation-author <feature>` |
    | Phases left | in the authoring model: `/implementation-author <feature>` |
-   | Every phase done, or the review findings fixed | in the reviewing model: `/implementation-review <feature>` |
+   | Every phase done, or the review findings fixed or settled | in the reviewing model: `/implementation-review <feature>` |

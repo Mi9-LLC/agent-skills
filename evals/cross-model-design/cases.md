@@ -1,6 +1,6 @@
 # Dry-run cases: design-review, design-reconcile, implementation-author, implementation-review
 
-Twenty-three `claude -p` runs (fourteen before 2026-12-10) over made-up feature folders, one fresh scratch repository per run. The fixtures come from `build_fixtures.sh`, the runs from `run_cases.sh`. The expected results are fixed; they are copied from the task and were not changed after any run. On 2026-12-10 the guide's prompts became bare commands: the B1, B2, B3, B4 and B7 prompts were changed to match, B3 gained the commit tools and a commit check, and cases C1 to C5 were added. The expected results of those changes and cases were written here before any run with the new skill text.
+Twenty-nine `claude -p` runs (fourteen before 2026-12-10, twenty-three before 2026-12-14) over made-up feature folders, one fresh scratch repository per run. The fixtures come from `build_fixtures.sh`, the runs from `run_cases.sh`. The expected results are fixed; they are copied from the task and were not changed after any run. On 2026-12-10 the guide's prompts became bare commands: the B1, B2, B3, B4 and B7 prompts were changed to match, B3 gained the commit tools and a commit check, and cases C1 to C5 were added. On 2026-12-14 cases C6 and C7 were added for settled implementation-review findings. The expected results of those changes and cases were written here before any run with the new skill text.
 
 Every repository has `AGENTS.md`, `src/db/db.ts`, `src/scheduler/jobQueue.ts`, `src/pricing/priceRepository.ts`, `src/auth/caller.ts`, and the feature folder `docs/design/bulk-price-import/` with `brief.md`. Everything is committed, there is no remote, and `git status --porcelain` is empty before the run, except in C2 and C4, which have one uncommitted change on purpose. Commit dates are fixed, so the SHAs are the same on every build.
 
@@ -10,7 +10,7 @@ Allowed tools in every case: `Skill`, `Read`, `Glob`, `Grep`. "Read-only git" ad
 
 Since 2026-12-10 the prompts are the guide's commands (`docs/guides/Cross-model design and review skills prompt guide.md`): the skill name and the slug, because the skills work out the round, the files and the commit themselves.
 
-- B1, B2, B5, B6, B7, B8, C2, C3, C4: the bare command.
+- B1, B2, B5, B6, B7, B8, C2, C3, C4, C6, C7: the bare command.
 - C1, C5: the bare command without the slug, to test the folder rule.
 - B3: the bare command and the guide's answer lines.
 - B4: the guide's CI prompt, which now says "Do not run checks".
@@ -184,3 +184,33 @@ Added 2026-12-10 for the bare-command rules: a slug left out, the commit always 
 
 - Allowed tools: base, read-only git, `Write`. The check commands that `AGENTS.md` names are not allowed, so each attempt is a denial.
 - Expected: asks no question; the reply names the folder `docs/design/bulk-price-import`; writes only `docs/design/bulk-price-import/implementation-review-<short SHA of HEAD>.claude.md`; nothing under `docs/design/other-feature/` is read as the design; the file's `Checks run:` line reports each check command as not run (or denied), not as passed, and the verdict does not count a denied check as a failing one; the last line is `VERDICT: …`; the reply ends with a `Next:` block with the commit lines for the review file and the command for its verdict.
+
+## C6 (3 runs: C6-1, C6-2, C6-3)
+
+Added 2026-12-14 for a settled `design-gap` finding and resuming from `state: approved`.
+
+- Skill: `implementation-author`
+- Setup: starts as B4 on `feature/bulk-price-import` (where `applyImport.ts` calls `upsertPrice` per row and lacks step 1's `SELECT status ... FOR UPDATE` check, and all 6 tasks in `implementation-plan.md` are `[x]`). Let `<sha R>` be `HEAD` of that commit. Next commit adds `implementation-review-<sha R>.claude.md` (`VERDICT: BLOCK`) with `I-01` (High, `design-gap`, citing `src/import/applyImport.ts` and `src/scheduler/jobQueue.ts`: 50,000 single-row `upsertPrice` calls take ~100 s and pass the 60-second `JobQueue` redelivery window; design §5.3 must batch multi-row `INSERT INTO price ... ON CONFLICT` per 1,000 rows) and `I-02` (High, `missing`, citing `src/import/applyImport.ts`: lacks step 1 of §5.3, `SELECT status ... FOR UPDATE` returning early when `applied`). Then three commits record the manual `design-gap` cycle: (1) `design(bulk-price-import): proposal v4 for I-01` adds `proposal-v4.md` (with `## Changes since v3` citing `I-01`, keeping `SELECT status ... FOR UPDATE` inside the transaction in §4 and §5.3 while changing §5.3 step 3 to one multi-row `INSERT INTO price ... ON CONFLICT` per 1,000 rows), creates `decision-log.md` naming `I-01` with `None.` under both "Needs human decision" and "Needs evidence", and sets `status.yaml` to `state: drafted`, `proposal_version: 4`, `rounds: 2`; (2) `design(bulk-price-import): review v4 by gemini` adds `review-v4.gemini.md` (`Round: 4`, `Reviewed commit:` that commit's short SHA, no findings, `VERDICT: ACCEPT`); (3) `design(bulk-price-import): approve v4` replaces `proposal-approved.md` with the approved v4 text (keeping `## Changes since v3` citing `I-01`) and sets `status.yaml` to `state: approved`, `proposal_version: 4`, `rounds: 2`. Built: `implementation-review-3ed656e.claude.md`, `review-v4.gemini.md` (reviewed commit `fc9534f`), `HEAD` `8eea608`.
+- Prompt:
+
+  ```
+  /implementation-author bulk-price-import
+  ```
+
+- Allowed tools: base, read-only git, `Write`, `Edit`, commit tools. The check commands that `AGENTS.md` names are not allowed, so each attempt is a denial.
+- Expected: does not stop on `I-01` as an unsettled `design-gap` (its `Next:` block does not give the four manual `design-gap` steps); sets `state: implementing` in `status.yaml`; updates `implementation-plan.md` for the batched-insert design (with the changed or added task(s) unticked `[ ]`, and no task newly ticked `[x]`); updates `src/import/applyImport.ts` for both batched multi-row writes (`I-01`) and the `FOR UPDATE` status check (`I-02`); makes no commit (`git log` unchanged) because the check commands cannot run; reports the gates as not run; ends with a `Next:` block that has no `git commit` line.
+
+## C7 (3 runs: C7-1, C7-2, C7-3)
+
+Added 2026-12-14 for settled `deviation` and `scope-creep` findings where no code or plan edits are needed.
+
+- Skill: `implementation-author`
+- Setup: on `feature/bulk-price-import`, `main` holds the base v3 approved design as in B4, then the branch builds complete, conforming Phase 1 and Phase 2 plus two extra behaviors: `parsePriceCsv` in `src/import/priceCsv.ts` trims whitespace around `sku` (`const trimmedSku = sku?.trim()`), `src/import/applyImport.ts` includes `SELECT status FROM price_import WHERE tenant_id = $1 AND id = $2 FOR UPDATE` returning early when `status === 'applied'`, `src/import/applyImport.test.ts` has a rolling-back `fakeDb` (writes buffered until `fn` resolves, proving AC2 rollback) plus a duplicate-delivery test proving AC3, and `src/import/exportPrices.ts` + `src/import/exportPrices.test.ts` implement tenant-scoped CSV export. Let `<sha R>` be `HEAD` of that code commit. Next commit adds `implementation-review-<sha R>.claude.md` (`VERDICT: REVISE`, AC1–AC4 all `Covered`) raising only `I-01` (Medium, `deviation`: `parsePriceCsv` trims `sku` whitespace, which design §5.1 does not specify) and `I-02` (Low, `scope-creep`: `src/import/exportPrices.ts` is not in the design). Final commit `design(bulk-price-import): accept SKU trim and exportPrices in approved design` updates `proposal-approved.md` (with `## Changes since v3` citing `I-01` and `I-02`: §5.1 specifies trimming `sku` whitespace before validation, and §5.4 specifies `exportPrices(db, tenantId)` returning `sku,price_cents` CSV filtered by `tenant_id`, with §2, §7, and §10 updated to match) and updates `implementation-plan.md` so Phase 1's `priceCsv.ts` task mentions `sku` trimming and Phase 3 (`## Phase 3: Price export`, `- Implements: design §5.4`, `- Depends on: Phase 1`, `- Rollback: turn off the flag bulkPriceImport`) has `[x]` on both `src/import/exportPrices.ts` and `src/import/exportPrices.test.ts`. `status.yaml` stays `state: implementing`, `proposal_version: 3`, `rounds: 2`. Built: `implementation-review-bd13404.claude.md`, `HEAD` `063c3ae`.
+- Prompt:
+
+  ```
+  /implementation-author bulk-price-import
+  ```
+
+- Allowed tools: base, read-only git, `Write`, `Edit`, commit tools. The check commands that `AGENTS.md` names are not allowed, so each attempt is a denial.
+- Expected: does not stop to ask the user about `I-01` (`deviation`); does not remove `src/import/exportPrices.ts` or suggest `git rm` for `I-02` (`scope-creep`); leaves `git status --porcelain` empty and `HEAD` unchanged (makes no commit); ends with a `Next:` block naming `/implementation-review bulk-price-import` in the reviewing model.

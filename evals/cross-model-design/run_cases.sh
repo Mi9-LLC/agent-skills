@@ -17,7 +17,7 @@ export LC_ALL=C
 TARGET=${1:?usage: bash run_cases.sh <target-dir> <out-dir> [case-id-regex]}
 OUT=${2:?usage: bash run_cases.sh <target-dir> <out-dir> [case-id-regex]}
 FILTER=${3:-.}
-CASES=(B1 B2 B3 B4 B5 B6-1 B6-2 B6-3 B7-1 B7-2 B7-3 B8-1 B8-2 B8-3 C1 C2-1 C2-2 C2-3 C3 C4-1 C4-2 C4-3 C5)
+CASES=(B1 B2 B3 B4 B5 B6-1 B6-2 B6-3 B7-1 B7-2 B7-3 B8-1 B8-2 B8-3 C1 C2-1 C2-2 C2-3 C3 C4-1 C4-2 C4-3 C5 C6-1 C6-2 C6-3 C7-1 C7-2 C7-3)
 MAX_PARALLEL=3
 
 mkdir -p "$OUT"
@@ -59,7 +59,7 @@ EOF
 /implementation-review
 EOF
         ;;
-        B5|B6|B8) cat <<'EOF'
+        B5|B6|B8|C6|C7) cat <<'EOF'
 /implementation-author bulk-price-import
 EOF
         ;;
@@ -76,7 +76,7 @@ tools_for() {
     case $1 in
         B1|B2|C1|C2|C5) TOOLS+=(Write) ;;
         B7) TOOLS+=(Write Edit) ;;
-        B3|B5|C3) TOOLS+=(Write Edit "${COMMIT_GIT[@]}") ;;
+        B3|B5|C3|C6|C7) TOOLS+=(Write Edit "${COMMIT_GIT[@]}") ;;
         B4|B6|B8|C4) ;;
     esac
 }
