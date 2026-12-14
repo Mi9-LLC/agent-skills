@@ -11,10 +11,10 @@ This guide gives the command for each skill. A command is the skill name and the
 | Skill | Run by | Reads | Writes |
 | --- | --- | --- | --- |
 | `design-author` | Author | `brief.md`, `AGENTS.md`, cited code | `proposal-v1.md`, `status.yaml`, and `brief.md` when it completed the brief from your answers |
-| `design-review` | Reviewer | brief, latest proposal, cited code | `review-vN.<model>.md` |
-| `design-reconcile` | Author | brief, proposal, reviews | `decision-log.md`, `proposal-v(N+1).md`, `status.yaml` |
-| `implementation-author` | Author | `proposal-approved.md`, `brief.md`, `decision-log.md`, the latest implementation review | `implementation-plan.md`, the code, `status.yaml` |
-| `implementation-review` | Reviewer | `proposal-approved.md`, the branch diff | `implementation-review-<short-sha>.<model>.md` |
+| `design-review` | Reviewer | `brief.md`, latest proposal, `AGENTS.md`, cited code; from round 2 on, `decision-log.md` and its own earlier review | `review-vN.<model>.md` |
+| `design-reconcile` | Author | `brief.md`, latest proposal, current version's reviews, `decision-log.md`, `status.yaml`, `AGENTS.md`, cited code | `decision-log.md`, `proposal-v(N+1).md`, `status.yaml` |
+| `implementation-author` | Author | `proposal-approved.md`, `status.yaml`, `brief.md`, `decision-log.md`, `AGENTS.md` / `CLAUDE.md`, and on later runs `implementation-plan.md` and the newest implementation review | `implementation-plan.md`, the code, `status.yaml` |
+| `implementation-review` | Reviewer | `proposal-approved.md`, `brief.md`, `AGENTS.md`, the branch diff, and optionally `decision-log.md` | `implementation-review-<short-sha>.<model>.md` |
 
 The cycle for one feature:
 
@@ -26,9 +26,40 @@ The cycle for one feature:
 6. A person decides the open items, saves the accepted version as `proposal-approved.md`, sets `state: approved` in `status.yaml`, and commits both.
 7. Run `/implementation-author <feature>` on a feature branch, with one model as the only writer. It commits each phase whose checks pass.
 8. Run `/implementation-review <feature>` in the reviewing model before merging, then commit the review file.
-9. Run `/implementation-author <feature>` again to fix the review findings, then repeat step 8 on the new commit.
+9. If its verdict is `ACCEPT`, open the pull request. Otherwise run `/implementation-author <feature>` again to fix the review findings (for an unsettled `design-gap`, follow the four manual steps under `implementation-review`), then repeat step 8 on the new commit.
 
 For a small change, the files stay the same and one review round is enough: when round 1 ends with `ACCEPT`, skip steps 4 and 5 and go to step 6. Keep the full cycle for CDC, tenancy and contract changes.
+
+```mermaid
+flowchart TD
+    subgraph Design["Design cycle (at most 2 review rounds)"]
+        Brief["1. Person writes brief.md"] --> DA["2. Author: /design-author writes proposal-v1.md (drafted), commits"]
+        DA --> DR1["3. Reviewer: /design-review (round 1) writes review-v1; person commits"]
+        DR1 -- "REVISE or BLOCK" --> Rec1["4. Author: /design-reconcile writes decision-log.md + proposal-v2.md, commits"]
+        Rec1 -- "state: reconciling (open items)" --> Ans["Person answers items; Author re-runs /design-reconcile, commits"]
+        Ans --> Rec1
+        Rec1 -- "state: in-review" --> DR2["5. Reviewer: /design-review (round 2) writes review-v2; person commits"]
+        DR2 -- "REVISE or BLOCK" --> Rec2["Author: /design-reconcile writes proposal-v3.md (reconciling, no round 3)"]
+    end
+
+    DR1 -- "ACCEPT" --> Approve["6. Person saves proposal-approved.md, sets state: approved, commits"]
+    DR2 -- "ACCEPT (skip reconcile)" --> Approve
+    Rec2 --> Approve
+
+    subgraph Impl["Implementation and code review"]
+        Approve --> IA["7. Author: /implementation-author writes plan + commits passing phases"]
+        IA -- "Phases left" --> IA
+        IA -- "All phases done" --> IR["8. Reviewer: /implementation-review checks diff + gates; person commits review"]
+        IR -- "REVISE or BLOCK" --> Fix["9. Author: /implementation-author fixes findings (asks on deviation), commits"]
+        Fix --> IR
+        IR -- "ACCEPT" --> PR["Person opens pull request"]
+    end
+
+    IR -. "design-gap" .-> Gap["Person saves next proposal-vN.md + decision-log, sets state: drafted, commits"]
+    Gap -.-> DR2
+```
+
+Standalone diagrams: [SVG workflow diagram](Cross-model%20design%20and%20review%20skills%20workflow.svg) and [interactive HTML workflow diagram](Cross-model%20design%20and%20review%20skills%20workflow.html).
 
 ## Switching roles
 
@@ -80,7 +111,7 @@ A user-level install has two limits. Antigravity remote agents do not see skills
 | `in-review` | The revised proposal waits for the next review round | `design-reconcile` |
 | `reconciling` | Open items wait for your decision or for evidence, or the round is 2 or later and its verdict was not `ACCEPT` | `design-reconcile` |
 | `approved` | `proposal-approved.md` exists and you signed it off | You |
-| `implementing` | The first implementation phase has started | `implementation-author` |
+| `implementing` | Implementation has started or resumed after approval | `implementation-author` |
 
 ## design-author
 
@@ -132,6 +163,7 @@ What differs between rounds:
 | May read | brief, proposal, `AGENTS.md`, source code | the same, plus `decision-log.md` and its own previous review |
 | Must not read | decision log, any earlier review, `status.yaml` | other models' reviews, `status.yaml` |
 | Extra output | none | a table saying whether each earlier finding is resolved (left out when the reviewer has no earlier review) |
+| Decision-log check | none | checks each `REJECT` and `PARTIAL` rationale in `decision-log.md` and re-raises a flawed one once (as a new `R<N>-nn` finding when the reviewer has no earlier review) |
 | Preference findings | allowed | not allowed |
 
 Add nothing to the command. Keep your own opinion of the design out of it: a line such as "I think the queue is overkill" biases the independent pass.
@@ -169,7 +201,7 @@ transaction stays.
 Item 1 under "Needs human decision": use the staging table.
 ```
 
-This run records the answers in `decision-log.md`, updates the proposal version it already wrote, and commits with `design(<feature>): reconcile round <N> answers`.
+This run records the answers in `decision-log.md`, updates the proposal version it already wrote and `status.yaml`, and commits all three with `design(<feature>): reconcile round <N> answers`.
 
 Add to the command only when:
 
@@ -201,7 +233,7 @@ It refuses to run if `proposal-approved.md` does not exist, and it never treats 
 /implementation-author bulk-price-import
 ```
 
-The same command writes the plan and builds phase 1, builds the next unfinished phase on a later run, and, when the folder has an implementation review, works through the findings of the newest one: it fixes `bug`, `missing` and `test-gap`, asks you about each `deviation` before it changes anything for it, and removes `scope-creep` code unless you decide to keep it and update `proposal-approved.md`.
+The same command writes the plan and builds phase 1, builds the next unfinished phase on a later run, and, when the folder has an implementation review, works through the findings of the newest one: it fixes `bug`, `missing` and `test-gap`, asks you about each `deviation` before it changes anything for it (you either ask it to align the code or update and commit `proposal-approved.md`), removes `scope-creep` code unless you decide to keep it and update and commit `proposal-approved.md`, and skips any `deviation`, `scope-creep` or `design-gap` finding that `proposal-approved.md` already settles.
 
 Add to the command only when:
 
@@ -209,10 +241,11 @@ Add to the command only when:
 - You want to commit yourself: "do not commit".
 - `AGENTS.md`, `CLAUDE.md` and `package.json` name no gate commands: the commands.
 - The skill stopped to ask you something: your answer, on the line after the command.
+- You want a specific review file, or a rebase or amend left a review file whose commit SHA is no longer on the branch: the review file name.
 
 The skill asks before it changes code on the base branch, and there it commits only when the command says so.
 
-When the code cannot follow the design, the skill stops and asks. It does not record an approval. If you accept a different approach, change `proposal-approved.md` yourself; the code then follows the approved design and `implementation-review` finds no deviation. A `design-gap` finding is not fixed in code; it goes back through the design cycle by hand, in the four steps listed under `implementation-review` below.
+When the code cannot follow the design, the skill stops and asks. It does not record an approval. If you accept a different approach, change `proposal-approved.md` and commit it yourself; the code then follows the approved design and `implementation-review` finds no deviation. A `design-gap` finding is not fixed in code; it goes back through the design cycle by hand, in the four steps listed under `implementation-review` below.
 
 The `Next:` block shows `/implementation-author bulk-price-import` while phases are left or a question is open, and `/implementation-review bulk-price-import` in the reviewing model once every phase is done or the review findings are fixed.
 
@@ -250,9 +283,9 @@ The `Next:` block gives the commit lines for the review file, then `/implementat
 If the code exposes a flaw in the approved design, the skill reports a `design-gap` finding. It is not fixed in the code review, and no skill takes it back through the design cycle for you. Do it by hand:
 
 1. Write the corrected design, or have the authoring model write it, as the next `proposal-vN.md`. Start from `proposal-approved.md` and name the `I-nn` finding in its "Changes since" list. Add a short entry to `decision-log.md` that names the finding and the change, because the reviewer reads the decision log from round 2 on.
-2. Set `proposal_version` and `state: drafted` in `status.yaml`, and commit.
+2. Set `proposal_version` and `state: drafted` in `status.yaml`, and commit `proposal-vN.md`, `decision-log.md` and `status.yaml`.
 3. Run `/design-review <feature>` on the new version. If the verdict is not `ACCEPT`, run `/design-reconcile <feature>`. The new version is version 2 or higher, so it writes its answers and the next version and then hands the remaining items to you, with no further review round.
-4. Approve the result: replace `proposal-approved.md`, set `state: approved`, and commit both. Then run `/implementation-author <feature>` again; it adds the tasks the changed design needs.
+4. Approve the result: replace `proposal-approved.md`, set `state: approved`, and commit both. Then run `/implementation-author <feature>` again; because `proposal-approved.md` now settles the `design-gap`, it does not stop on that finding again and builds the tasks the changed design needs.
 
 ## Reading the output
 

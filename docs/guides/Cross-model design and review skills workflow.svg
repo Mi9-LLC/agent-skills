@@ -1,0 +1,279 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="100%" role="img" aria-labelledby="svg-title svg-desc" style="display: block; width: 100%; height: auto; background: var(--bg);">
+  <title id="svg-title">Cross-model design and review workflow</title>
+  <desc id="svg-desc">Swimlane and state diagram showing how a person, an authoring model, and a reviewing model move a feature from brief.md through up to two design review rounds, manual sign-off, phased implementation, and code review via files in docs/design/&lt;feature&gt;/.</desc>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --lane: #f1f5f9;
+      --border: #cbd5e1;
+      --border-subtle: #e2e8f0;
+      --ink: #0f172a;
+      --muted: #475569;
+      --person: #15803d;
+      --person-bg: #f0fdf4;
+      --author: #1d4ed8;
+      --author-bg: #eff6ff;
+      --reviewer: #b45309;
+      --reviewer-bg: #fffbeb;
+      --danger: #b91c1c;
+      --danger-bg: #fef2f2;
+      --line: #64748b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #111827;
+        --lane: #162032;
+        --border: #334155;
+        --border-subtle: #1e293b;
+        --ink: #f1f5f9;
+        --muted: #94a3b8;
+        --person: #4ade80;
+        --person-bg: #052e16;
+        --author: #60a5fa;
+        --author-bg: #172554;
+        --reviewer: #fbbf24;
+        --reviewer-bg: #451a03;
+        --danger: #f87171;
+        --danger-bg: #450a0a;
+        --line: #94a3b8;
+      }
+    }
+    text {
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+      fill: var(--ink);
+    }
+    .mono {
+      font-family: 'Cascadia Code', Consolas, 'SFMono-Regular', ui-monospace, Menlo, monospace;
+    }
+  </style>
+
+  <defs>
+    <marker id="m-line" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--line)" />
+    </marker>
+    <marker id="m-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--person)" />
+    </marker>
+    <marker id="m-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--reviewer)" />
+    </marker>
+    <marker id="m-err" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--danger)" />
+    </marker>
+  </defs>
+
+  <!-- Full canvas background -->
+  <rect x="0" y="0" width="1920" height="1080" fill="var(--bg)" />
+
+  <!-- Header -->
+  <text x="48" y="48" font-size="26" font-weight="700">Cross-model design and review workflow</text>
+  <text x="48" y="76" font-size="15" style="fill: var(--muted)">Handoff happens only through committed files in docs/design/&lt;feature&gt;/ — one model authors and implements, the other reviews, a person approves.</text>
+
+  <!-- Legend -->
+  <g transform="translate(1312, 28)">
+    <rect x="0" y="0" width="112" height="32" rx="16" fill="var(--person-bg)" stroke="var(--person)" stroke-width="1.5" />
+    <text x="56" y="21" text-anchor="middle" font-size="13.5" font-weight="600" style="fill: var(--person)">Person</text>
+
+    <rect x="126" y="0" width="142" height="32" rx="16" fill="var(--author-bg)" stroke="var(--author)" stroke-width="1.5" />
+    <text x="197" y="21" text-anchor="middle" font-size="13.5" font-weight="600" style="fill: var(--author)">Author model</text>
+
+    <rect x="282" y="0" width="154" height="32" rx="16" fill="var(--reviewer-bg)" stroke="var(--reviewer)" stroke-width="1.5" />
+    <text x="359" y="21" text-anchor="middle" font-size="13.5" font-weight="600" style="fill: var(--reviewer)">Reviewer model</text>
+
+    <rect x="450" y="0" width="110" height="32" rx="16" fill="var(--danger-bg)" stroke="var(--danger)" stroke-width="1.5" />
+    <text x="505" y="21" text-anchor="middle" font-size="13.5" font-weight="600" style="fill: var(--danger)">Design gap</text>
+  </g>
+
+  <!-- Swimlanes -->
+  <rect x="48" y="104" width="1824" height="206" rx="12" fill="var(--lane)" stroke="var(--border)" stroke-width="1.2" />
+  <rect x="48" y="330" width="1824" height="206" rx="12" fill="var(--lane)" stroke="var(--border)" stroke-width="1.2" />
+  <rect x="48" y="556" width="1824" height="210" rx="12" fill="var(--lane)" stroke="var(--border)" stroke-width="1.2" />
+
+  <!-- Lane sidebar divider -->
+  <line x1="256" y1="104" x2="256" y2="766" stroke="var(--border)" stroke-width="1.2" stroke-dasharray="6 4" />
+
+  <!-- Swimlane Titles -->
+  <text x="72" y="176" font-size="18" font-weight="700" style="fill: var(--person)">Person</text>
+  <text x="72" y="204" font-size="14" style="fill: var(--muted)">• Writes brief.md</text>
+  <text x="72" y="228" font-size="14" style="fill: var(--muted)">• Commits review files</text>
+  <text x="72" y="252" font-size="14" style="fill: var(--muted)">• Approves design</text>
+
+  <text x="72" y="402" font-size="18" font-weight="700" style="fill: var(--author)">Author Model</text>
+  <text x="72" y="430" font-size="14" style="fill: var(--muted)">• e.g. Claude Code</text>
+  <text x="72" y="454" font-size="14" style="fill: var(--muted)">• Sole code writer</text>
+  <text x="72" y="478" font-size="14" style="fill: var(--muted)">• Commits by default</text>
+
+  <text x="72" y="628" font-size="18" font-weight="700" style="fill: var(--reviewer)">Reviewer Model</text>
+  <text x="72" y="656" font-size="14" style="fill: var(--muted)">• e.g. Gemini</text>
+  <text x="72" y="680" font-size="14" style="fill: var(--muted)">• Clean worktree / HEAD</text>
+  <text x="72" y="704" font-size="14" style="fill: var(--muted)">• Writes 1 file, no commit</text>
+
+  <!-- Connectors -->
+  <!-- 1. brief -> 2. design-author -->
+  <path d="M 380 280 L 380 378" fill="none" stroke="var(--line)" stroke-width="2.2" marker-end="url(#m-line)" />
+
+  <!-- 2. design-author -> 3. design-review R1 -->
+  <path d="M 380 492 L 380 638 L 524 638" fill="none" stroke="var(--line)" stroke-width="2.2" marker-end="url(#m-line)" />
+
+  <!-- 3. R1 ACCEPT -> 6. Manual Approval (via clean upper track y=132) -->
+  <path d="M 580 582 L 580 132 L 1368 132 L 1368 168" fill="none" stroke="var(--person)" stroke-width="2.4" marker-end="url(#m-ok)" />
+  <rect x="600" y="116" width="248" height="28" rx="6" fill="var(--person-bg)" stroke="var(--person)" stroke-width="1" />
+  <text x="724" y="135" text-anchor="middle" font-size="13" font-weight="600" style="fill: var(--person)">R1 ACCEPT (skip steps 4 &amp; 5)</text>
+
+  <!-- 3. R1 REVISE/BLOCK -> 4. design-reconcile -->
+  <path d="M 684 582 L 684 435 L 774 435" fill="none" stroke="var(--reviewer)" stroke-width="2.4" marker-end="url(#m-warn)" />
+  <rect x="622" y="514" width="124" height="26" rx="6" fill="var(--reviewer-bg)" stroke="var(--reviewer)" stroke-width="1" />
+  <text x="684" y="532" text-anchor="middle" font-size="12.5" font-weight="600" style="fill: var(--reviewer)">REVISE / BLOCK</text>
+
+  <!-- 4 <-> 4b (Open items & human answers) -->
+  <path d="M 846 378 L 846 280" fill="none" stroke="var(--reviewer)" stroke-width="2" marker-end="url(#m-warn)" />
+  <path d="M 922 280 L 922 378" fill="none" stroke="var(--line)" stroke-width="2" marker-end="url(#m-line)" />
+  <text x="836" y="334" text-anchor="end" font-size="13" font-weight="600" style="fill: var(--reviewer)">open items</text>
+  <text x="932" y="334" font-size="13" style="fill: var(--muted)">answers</text>
+
+  <!-- 4 (in-review) -> 5 (design-review R2) -->
+  <path d="M 884 492 L 884 638 L 1048 638" fill="none" stroke="var(--line)" stroke-width="2.2" marker-end="url(#m-line)" />
+  <text x="896" y="544" font-size="13" style="fill: var(--muted)">state: in-review</text>
+
+  <!-- 5 (R2 != ACCEPT) -> 5b (Final Reconcile) -->
+  <path d="M 1156 582 L 1156 492" fill="none" stroke="var(--reviewer)" stroke-width="2.4" marker-end="url(#m-warn)" />
+  <rect x="1094" y="524" width="124" height="26" rx="6" fill="var(--reviewer-bg)" stroke="var(--reviewer)" stroke-width="1" />
+  <text x="1156" y="542" text-anchor="middle" font-size="12.5" font-weight="600" style="fill: var(--reviewer)">REVISE / BLOCK</text>
+
+  <!-- 5b -> 6 (Manual Approval) -->
+  <path d="M 1156 378 L 1156 226 L 1280 226" fill="none" stroke="var(--line)" stroke-width="2.2" marker-end="url(#m-line)" />
+  <text x="1168" y="214" font-size="13" style="fill: var(--muted)">no round 3</text>
+
+  <!-- 5 (R2 ACCEPT) -> 6 (Manual Approval, skip reconcile) -->
+  <path d="M 1264 638 L 1336 638 L 1336 286" fill="none" stroke="var(--person)" stroke-width="2.4" marker-end="url(#m-ok)" />
+  <rect x="1276" y="514" width="120" height="44" rx="6" fill="var(--person-bg)" stroke="var(--person)" stroke-width="1" />
+  <text x="1336" y="533" text-anchor="middle" font-size="12.5" font-weight="600" style="fill: var(--person)">R2 ACCEPT</text>
+  <text x="1336" y="550" text-anchor="middle" font-size="11.5" style="fill: var(--muted)">skip reconcile</text>
+
+  <!-- 6 (Approve) -> 7 (implementation-author) -->
+  <path d="M 1496 226 L 1528 226 L 1528 378" fill="none" stroke="var(--line)" stroke-width="2.2" marker-end="url(#m-line)" />
+
+  <!-- 7 phase loop (cleanly routed along top-right of implementation-author) -->
+  <path d="M 1592 378 L 1592 346 L 1666 346 L 1666 378" fill="none" stroke="var(--author)" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#m-line)" />
+  <text x="1676" y="365" font-size="13" font-weight="600" style="fill: var(--author)">next phase</text>
+
+  <!-- 7 -> 8 (implementation-review) -->
+  <path d="M 1546 492 L 1546 582" fill="none" stroke="var(--line)" stroke-width="2.2" marker-end="url(#m-line)" />
+
+  <!-- 8 -> 7 (REVISE / BLOCK fix findings) -->
+  <path d="M 1632 582 L 1632 492" fill="none" stroke="var(--reviewer)" stroke-width="2.4" marker-end="url(#m-warn)" />
+  <rect x="1580" y="524" width="104" height="26" rx="6" fill="var(--reviewer-bg)" stroke="var(--reviewer)" stroke-width="1" />
+  <text x="1632" y="542" text-anchor="middle" font-size="12.5" font-weight="600" style="fill: var(--reviewer)">fix findings</text>
+
+  <!-- 8 (ACCEPT) -> Open PR -->
+  <path d="M 1706 638 L 1790 638 L 1790 280" fill="none" stroke="var(--person)" stroke-width="2.4" marker-end="url(#m-ok)" />
+  <rect x="1742" y="518" width="96" height="28" rx="6" fill="var(--person-bg)" stroke="var(--person)" stroke-width="1" />
+  <text x="1790" y="537" text-anchor="middle" font-size="13" font-weight="600" style="fill: var(--person)">ACCEPT</text>
+
+  <!-- 8 (design-gap) -> back to 5 (design-review) along dedicated bottom track y=738 -->
+  <path d="M 1588 696 L 1588 738 L 1156 738 L 1156 696" fill="none" stroke="var(--danger)" stroke-width="2.2" stroke-dasharray="7 4" marker-end="url(#m-err)" />
+  <rect x="1192" y="722" width="360" height="28" rx="6" fill="var(--danger-bg)" stroke="var(--danger)" stroke-width="1" />
+  <text x="1372" y="741" text-anchor="middle" font-size="12.5" font-weight="600" style="fill: var(--danger)">design-gap → manual proposal-vN + drafted commit → 1 review</text>
+
+  <!-- Step Boxes -->
+  <!-- 1. brief.md -->
+  <rect x="280" y="172" width="200" height="108" rx="10" fill="var(--surface)" stroke="var(--person)" stroke-width="2" />
+  <text x="380" y="206" text-anchor="middle" font-size="16" font-weight="700">1. Write brief.md</text>
+  <text x="380" y="232" text-anchor="middle" font-size="13.5" style="fill: var(--muted)">Problem, goals, non-goals,</text>
+  <text x="380" y="254" text-anchor="middle" font-size="13.5" style="fill: var(--muted)">constraints, ACs</text>
+
+  <!-- 2. design-author -->
+  <rect x="280" y="378" width="200" height="114" rx="10" fill="var(--surface)" stroke="var(--author)" stroke-width="2" />
+  <text x="380" y="412" text-anchor="middle" font-size="15.5" font-weight="700" class="mono">/design-author</text>
+  <text x="380" y="438" text-anchor="middle" font-size="13.5" style="fill: var(--muted)">2. Writes proposal-v1.md</text>
+  <text x="380" y="462" text-anchor="middle" font-size="13.5" font-weight="600" style="fill: var(--author)">state: drafted · commits</text>
+
+  <!-- 3. design-review R1 -->
+  <rect x="524" y="582" width="212" height="114" rx="10" fill="var(--surface)" stroke="var(--reviewer)" stroke-width="2" />
+  <text x="630" y="616" text-anchor="middle" font-size="15.5" font-weight="700" class="mono">/design-review</text>
+  <text x="630" y="642" text-anchor="middle" font-size="13.5" style="fill: var(--muted)">3. Round 1 (blind pass)</text>
+  <text x="630" y="666" text-anchor="middle" font-size="13.5" font-weight="600" style="fill: var(--reviewer)">person commits review-v1</text>
+
+  <!-- 4b. Open Answers -->
+  <rect x="774" y="172" width="220" height="108" rx="10" fill="var(--surface)" stroke="var(--person)" stroke-width="1.8" />
+  <text x="884" y="206" text-anchor="middle" font-size="16" font-weight="700">4b. Decide Open Items</text>
+  <text x="884" y="232" text-anchor="middle" font-size="13.5" style="fill: var(--muted)">Re-run reconcile with</text>
+  <text x="884" y="254" text-anchor="middle" font-size="13.5" style="fill: var(--muted)">one line per open item</text>
+
+  <!-- 4. design-reconcile -->
+  <rect x="774" y="378" width="220" height="114" rx="10" fill="var(--surface)" stroke="var(--author)" stroke-width="2" />
+  <text x="884" y="412" text-anchor="middle" font-size="15.5" font-weight="700" class="mono">/design-reconcile</text>
+  <text x="884" y="438" text-anchor="middle" font-size="13.5" style="fill: var(--muted)">4. decision-log + proposal-v2</text>
+  <text x="884" y="462" text-anchor="middle" font-size="13.5" font-weight="600" style="fill: var(--author)">commits 3 files</text>
+
+  <!-- 5. design-review R2 -->
+  <rect x="1048" y="582" width="216" height="114" rx="10" fill="var(--surface)" stroke="var(--reviewer)" stroke-width="2" />
+  <text x="1156" y="616" text-anchor="middle" font-size="15.5" font-weight="700" class="mono">/design-review</text>
+  <text x="1156" y="642" text-anchor="middle" font-size="13.5" style="fill: var(--muted)">5. Round 2 (checks log)</text>
+  <text x="1156" y="666" text-anchor="middle" font-size="13.5" font-weight="600" style="fill: var(--reviewer)">person commits review-v2</text>
+
+  <!-- 5b. Final Reconcile -->
+  <rect x="1048" y="378" width="216" height="114" rx="10" fill="var(--surface)" stroke="var(--author)" stroke-width="2" />
+  <text x="1156" y="412" text-anchor="middle" font-size="15.5" font-weight="700" class="mono">/design-reconcile</text>
+  <text x="1156" y="438" text-anchor="middle" font-size="13.5" style="fill: var(--muted)">Logs R2 + writes proposal-v3</text>
+  <text x="1156" y="462" text-anchor="middle" font-size="13.5" font-weight="600" style="fill: var(--reviewer)">stays reconciling (stop)</text>
+
+  <!-- 6. Manual Approval -->
+  <rect x="1280" y="168" width="216" height="118" rx="10" fill="var(--surface)" stroke="var(--person)" stroke-width="2.4" />
+  <text x="1388" y="200" text-anchor="middle" font-size="16" font-weight="700">6. Manual Approval</text>
+  <text x="1388" y="226" text-anchor="middle" font-size="13.5" class="mono">proposal-approved.md</text>
+  <text x="1388" y="248" text-anchor="middle" font-size="13.5" font-weight="600" style="fill: var(--person)">state: approved</text>
+  <text x="1388" y="269" text-anchor="middle" font-size="13" style="fill: var(--muted)">Person commits both files</text>
+
+  <!-- 7, 9. implementation-author -->
+  <rect x="1472" y="378" width="234" height="114" rx="10" fill="var(--surface)" stroke="var(--author)" stroke-width="2" />
+  <text x="1589" y="412" text-anchor="middle" font-size="15" font-weight="700" class="mono">/implementation-author</text>
+  <text x="1589" y="438" text-anchor="middle" font-size="13.5" style="fill: var(--muted)">7, 9. Plan + phased commits</text>
+  <text x="1589" y="462" text-anchor="middle" font-size="13.5" font-weight="600" style="fill: var(--author)">type-check · lint · tests</text>
+
+  <!-- 8. implementation-review -->
+  <rect x="1472" y="582" width="234" height="114" rx="10" fill="var(--surface)" stroke="var(--reviewer)" stroke-width="2" />
+  <text x="1589" y="616" text-anchor="middle" font-size="15" font-weight="700" class="mono">/implementation-review</text>
+  <text x="1589" y="642" text-anchor="middle" font-size="13.5" style="fill: var(--muted)">8. Diff vs main + checks</text>
+  <text x="1589" y="666" text-anchor="middle" font-size="13.5" font-weight="600" style="fill: var(--reviewer)">review file or CI stdout</text>
+
+  <!-- Open PR -->
+  <rect x="1724" y="172" width="128" height="108" rx="10" fill="var(--surface)" stroke="var(--person)" stroke-width="2.2" />
+  <text x="1788" y="212" text-anchor="middle" font-size="16" font-weight="700">Open PR</text>
+  <text x="1788" y="238" text-anchor="middle" font-size="13.5" style="fill: var(--muted)">Ready to</text>
+  <text x="1788" y="258" text-anchor="middle" font-size="13.5" style="fill: var(--muted)">merge</text>
+
+  <!-- Bottom Reference Cards (3 wide 588px columns across 1824px) -->
+  <!-- Card 1: status.yaml states -->
+  <rect x="48" y="794" width="588" height="248" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="1.2" />
+  <text x="76" y="830" font-size="17" font-weight="700">status.yaml states (docs/design/&lt;feature&gt;/status.yaml)</text>
+  <text x="76" y="864" font-size="13.5"><tspan class="mono" font-weight="700" style="fill: var(--author)">drafted</tspan> — proposal written, not reviewed yet (design-author or you)</text>
+  <text x="76" y="894" font-size="13.5"><tspan class="mono" font-weight="700" style="fill: var(--author)">in-review</tspan> — Round 1 findings settled, waiting for Round 2 review</text>
+  <text x="76" y="924" font-size="13.5"><tspan class="mono" font-weight="700" style="fill: var(--reviewer)">reconciling</tspan> — awaits human decision/evidence, or R2+ ≠ ACCEPT</text>
+  <text x="76" y="954" font-size="13.5"><tspan class="mono" font-weight="700" style="fill: var(--person)">approved</tspan> — proposal-approved.md signed off and committed by you</text>
+  <text x="76" y="984" font-size="13.5"><tspan class="mono" font-weight="700" style="fill: var(--author)">implementing</tspan> — Phase 1 started by implementation-author</text>
+  <text x="76" y="1018" font-size="13" style="fill: var(--muted)">No skill ever sets state: approved or creates proposal-approved.md.</text>
+
+  <!-- Card 2: File ownership -->
+  <rect x="666" y="794" width="588" height="248" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="1.2" />
+  <text x="694" y="830" font-size="17" font-weight="700">Files in docs/design/&lt;feature&gt;/</text>
+  <text x="694" y="864" font-size="13.5"><tspan font-weight="700" style="fill: var(--person)">Person:</tspan> <tspan class="mono">brief.md</tspan>, <tspan class="mono">proposal-approved.md</tspan>, commits all reviews</text>
+  <text x="694" y="896" font-size="13.5"><tspan font-weight="700" style="fill: var(--author)">Author:</tspan> <tspan class="mono">proposal-v1..vN.md</tspan>, <tspan class="mono">decision-log.md</tspan>,</text>
+  <text x="758" y="920" font-size="13.5"><tspan class="mono">implementation-plan.md</tspan>, <tspan class="mono">status.yaml</tspan>, code &amp; tests</text>
+  <text x="694" y="952" font-size="13.5"><tspan font-weight="700" style="fill: var(--reviewer)">Reviewer:</tspan> <tspan class="mono">review-vN.&lt;model&gt;.md</tspan>,</text>
+  <text x="772" y="976" font-size="13.5"><tspan class="mono">implementation-review-&lt;sha&gt;.&lt;model&gt;.md</tspan></text>
+  <text x="694" y="1018" font-size="13" style="fill: var(--muted)">Roles can swap per feature (.gemini.md ↔ .claude.md); keep fixed until merge.</text>
+
+  <!-- Card 3: Verdicts & separation rules -->
+  <rect x="1284" y="794" width="588" height="248" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="1.2" />
+  <text x="1312" y="830" font-size="17" font-weight="700">Review rules &amp; verdicts</text>
+  <text x="1312" y="864" font-size="13.5"><tspan class="mono" font-weight="700" style="fill: var(--danger)">BLOCK</tspan> — Critical finding, unmet req, High design-gap, or failed gate</text>
+  <text x="1312" y="894" font-size="13.5"><tspan class="mono" font-weight="700" style="fill: var(--reviewer)">REVISE</tspan> — High finding, shape-changing Mediums, untested AC, deviation</text>
+  <text x="1312" y="924" font-size="13.5"><tspan class="mono" font-weight="700" style="fill: var(--person)">ACCEPT</tspan> — No BLOCK or REVISE condition; only Medium or Low left</text>
+  <line x1="1312" y1="944" x2="1844" y2="944" stroke="var(--border-subtle)" stroke-width="1.2" />
+  <text x="1312" y="970" font-size="13" style="fill: var(--muted)">• Commit before every review — uncommitted changes stop the reviewer</text>
+  <text x="1312" y="994" font-size="13" style="fill: var(--muted)">• Round 1 reads no decision log and no earlier review</text>
+  <text x="1312" y="1018" font-size="13" style="fill: var(--muted)">• Run the reviewer in a clean checkout or a separate git worktree</text>
+</svg>
