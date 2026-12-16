@@ -2,8 +2,9 @@
 name: pr-review-request
 description: >-
   Write the Google Chat message that asks colleagues to review one or more open pull requests: the
-  team header, then four short sections (why, what changed, behavior to check, also in the PR),
-  every fact read from the pull request, its diff and the ticket. Use it when the user wants a review request, a
+  team header, then two short paragraphs in plain words that read as written by a person (why the
+  change was made, and what was done), every fact read from the pull request, its diff and the
+  ticket. Use it when the user wants a review request, a
   "ready for review" message or a pull request announcement for the team chat: "write a review
   request for PR 50", "ask the team to review these PRs", "draft the Google Chat message for my
   pull request", "announce PR 394 and PR 27 for review", or a pasted PR URL with "ready for
@@ -22,22 +23,26 @@ The user has one or more pull requests open and wants colleagues to review them.
 message they paste into Google Chat. You do not review the pull request, and you do not post
 anything.
 
-The reader is a reviewer who has not seen the diff. After reading the message they should know
-where the risk is before they open the pull request. That is the whole purpose of the detail
-sections: a message that only says "ready for review" makes the reviewer find the risk alone, and a
-long one does not get read.
+The reader is a colleague who has not seen the diff. After reading the message they should know
+what was done and why, before they open the pull request. The diff shows them the files, so the
+message does not list them. It tells the story of the change in the words a developer would use
+when explaining it to a teammate at their desk.
+
+The message must read as if the user wrote it by hand. A message with file names, bold labels and
+bullet lists reads like a generated report, and people skim it. A message that only says "ready for
+review" tells the reviewer nothing. A long message does not get read.
 
 ## What you produce
 
 - One fenced code block that holds the whole message. The raw Google Chat markup goes inside the
-  block, so that the asterisks and backticks survive copying.
+  block, so that the asterisks survive copying.
 - Above the block, a short note of at most six lines, one line per item, in this order:
   1. the reviewer mention has to be entered again in Chat (see "Reviewer mentions");
   2. what you left out because no source gave it (the ticket key, a figure, what a file changes),
-     all on one line. An empty *Also in the PR* is not reported: most pull requests have nothing
-     for it;
+     all on one line;
   3. each difference you found between the description and the diff;
-  4. anything the user should fix before sending, such as a secret in the diff;
+  4. anything the user should fix before sending, such as a secret in the diff. Name the file and
+     the setting, never the secret's value: the note is copied and shared too;
   5. when you could not read the diff, that the message rests on the pasted text alone;
   6. a last line that starts `Next:` and says what to do after a teammate merges the pull request:
      when its diff stat lists `openspec/changes/<name>/`, archive that change (the
@@ -69,7 +74,8 @@ block with `/copy`, which copies the reply's own text and offers the code block 
   in several repositories; they all go in one message.
 - A bare pull request number means that pull request in the repository that
   `git remote get-url origin` points at. If that does not resolve to one repository, ask.
-- Optional: the ticket key, the reviewer names, and the section to stress.
+- Optional: the ticket key, the reviewer names, and the part to stress (the reason or a behavior
+  change).
 
 ## When you have to ask
 
@@ -112,10 +118,9 @@ working tree belongs to the user.
 
 **Read the diff itself when the description and the diff stat do not answer a question** the
 message has to answer: what one change does, whether a limit is 128 or 256, whether a config file
-changed. For a small pull request, read all of it. For a large one, read the files the message
-names. A diff you read only in part (a large pull request, a truncated response) supports claims
-about the files you read and no claim about the rest: see the "unchanged" line under *Behavior to
-check*.
+changed. For a small pull request, read all of it. For a large one, read the files behind the
+changes the message describes. A diff you read only in part (a large pull request, a truncated
+response) supports claims about the files you read and no claim about the rest.
 
 **Then read what explains the change**, when it exists:
 
@@ -137,9 +142,9 @@ false.
 
 ## Step 2: Every claim has a source
 
-The message is sent under the user's name to people who act on it. A reviewer who reads "response
-codes are unchanged" does not check response codes. So every specific claim in the message (a
-number, a file name, a limit, a behavior change) must come from one of these:
+The message is sent under the user's name to people who act on it. A reviewer who reads "a repeated
+event is ignored" does not check what happens to a repeated event. So every specific claim in the
+message (a number, a limit, a behavior change, a reason) must come from one of these:
 
 - the pull request title or description, or a commit message,
 - the diff or the diff stat,
@@ -153,18 +158,20 @@ them apart.
 
 Three rules follow from this:
 
-- **A number the diff can confirm is confirmed in the diff.** A length limit, a constant, a file
-  name. If the description says 128 and the code says 256, the code is right: write 256 and tell
+- **A number the diff can confirm is confirmed in the diff.** A length limit, a timeout, a retry
+  count. If the description says 128 and the code says 256, the code is right: write 256 and tell
   the user about the difference in the note.
 - **A number only a document states is carried as stated.** A production measurement, a request
   rate, a memory figure. Do not round it, recompute it, or extend it to a case the source did not
   cover.
-- **"Unchanged" is a claim too.** See *Behavior to check* below.
+- **The message does not say what stayed the same.** "Config is unchanged" or "no API changes" is
+  a claim a reviewer relies on, and the pull request description is often wrong about it. Leave
+  such lines out, even when the description has one.
 
 ## Step 3: Write the message
 
-The message has two parts. The header is the team's existing format and stays as it is. The detail
-sections come after it.
+The message has two parts. The header is the team's existing format and stays as it is. The body
+comes after it.
 
 ### The header
 
@@ -180,9 +187,9 @@ DMS PR: https://bitbucket.org/<workspace>/<repo>/pull-requests/27
 
 - **Line 1 is `*<TICKET> <Component>: <summary>*`, in bold.**
   - The whole line is between one pair of asterisks, with no space after the first one or before
-    the last one. It is the only bold text in the message besides the section labels.
+    the last one. It is the only bold text in the message.
   - Keep `*`, `_`, `~` and backticks out of the line. Markup inside bold text was not tested in
-    Chat, so a function or a setting is named in the sections, not on line 1.
+    Chat.
   - The ticket key comes from the user, the pull request title, the branch name
     (`bugfix/ORD-340-carrier-webhook-retries`) or the commit messages. If none of them has one, write
     the line without a key and say so in the note.
@@ -211,79 +218,85 @@ DMS PR: https://bitbucket.org/<workspace>/<repo>/pull-requests/27
   a mention, so treat the pasted one as plain text and do not tell the user that it will notify
   anyone.
 
-### The detail sections
+### The body
 
-They come in this order. Include a section only when it has content from a source; a section with
-nothing in it is left out, not filled.
+After the header come two short paragraphs of plain text. No section labels, no bullets, no bold.
 
-1. `*Why*`: the problem, with its concrete effect. What went wrong or could go wrong, where, and
-   how much: the endpoint, the size, the rate, who is affected. Two to four sentences in one
-   paragraph.
-2. `*What changed*`: one bullet per change a reviewer has to understand, not one per file. Each
-   bullet names the file or the function in backticks and says what the change does, with the
-   value that changed ("was `Promise.allSettled`", "max 128 characters"). When the message covers
-   more than one pull request, start each bullet with the repo label.
-3. `*Behavior to check*`: what behaves differently after this change, and the trade-offs the
-   reviewer has to judge. A trade-off that was accepted on purpose is named as accepted, with the
-   document that describes it. The last bullet says what did NOT change: response codes, config,
-   env vars, deployment. Put an item on that line only after you checked it: "config and env vars"
-   when no config file or env schema is in the diff stat, "deployment" when no Dockerfile, pipeline
-   file, deploy script or database migration is, "response codes" when you read the whole diff and
-   it changes none, or the description says so. After a partial read of the diff, the diff cannot
-   put "response codes" on the line. Leave out an item you could not check. Write the line as the
-   claim ("Config and env vars are unchanged."), not as the check you ran ("no Dockerfile is in
-   the diff stat").
-4. `*Also in the PR*`: changes in the same pull request that are not part of the fix: tooling,
-   generated files, archived specs, an unrelated cleanup. It tells the reviewer which files they
-   can read quickly.
+1. **Why.** The problem and what it caused: what went wrong or could go wrong, for whom, and how
+   much, with the numbers a source gives. One to three sentences.
+2. **What was done.** What the change does, described by what happens and not by where it sits in
+   the code. One to four sentences. With several pull requests, say in plain words which repository
+   does which part ("In the Agent, ...").
 
-**The message has no *Not in scope* section and no *Verification* section.** Do not write them,
-under these names or others, and do not say in the note that they are missing.
+When the change makes something behave differently in a way the reviewer has to know (a different
+response for a caller, a step that has to run before the deployment, a trade-off that was accepted
+on purpose), add one plain sentence about it at the end of the second paragraph. Name an accepted
+trade-off as accepted and say where it was agreed ("we agreed on that in the design review", "the
+ticket accepts it"), without a file path. When nothing like that is in the sources, add nothing.
 
-- The gates (lint, typecheck, tests, build) pass before a review is requested, so a line saying
-  that they pass is the same in every message and tells the reviewer nothing. Do not run the gates
-  for this message, and do not put test counts or gate results in another section. A statement
-  that a new test fails on the target branch is a test result too: name the test file and leave
-  the result out.
-- A list of what the pull request does not do is not what the reviewer came to check. A design
-  document's non-goals do not go in the message.
+If no source gives the reason, write only the second paragraph and say in the note that the reason
+is missing. Do not make one up.
 
-**The section to stress.** When the user names one, that section gets the detail and the others
-are cut to one or two lines each. The order does not change.
+**What stays out of the message:**
+
+- File names, paths, function, class and table names, config keys and code values. Describe the
+  thing in words: "the carrier webhook", not `carrierWebhook.routes.ts`; "the invoice total", not
+  `calculateTotal`. A library name with its new version is fine when the upgrade is part of the
+  change.
+- Changes that are not part of the fix: a regenerated lock file, a renamed test helper, tooling, an
+  archived spec. The reviewer sees them in the diff.
+- What did not change (see Step 2).
+- A list of what the pull request does not do. A design document's non-goals do not go in the
+  message.
+- Gate and test results. The gates (lint, typecheck, tests, build) pass before a review is
+  requested, so a line saying that they pass is the same in every message and tells the reviewer
+  nothing. Do not run the gates for this message. A statement that a new test fails on the target
+  branch is a test result too.
+
+Do not say in the note that any of these were left out.
+
+**When the user asks you to stress something** (the reason, a behavior change), give that part more
+of the words, up to three sentences for a behavior change, and cut the rest to one sentence each.
 
 ### Length and layout
 
-- The whole message, header included, stays within about 350 words. A larger pull request does not
-  get a longer message. When the draft runs over, group the smaller changes under *What changed*
-  and shorten *Why* and *Also in the PR* first. *Behavior to check* is cut last, because it is
-  where the reviewer's risk is.
-- Each section is one short paragraph or two to six bullets. If *What changed* needs more than six
-  bullets, group the smaller changes into one.
-- Write each paragraph and each bullet as one line. Do not wrap lines inside the block: a line
-  break in the block is a line break in Chat.
-- One blank line between sections. The section label is on a line of its own, and its text starts
-  on the next line.
+- The whole message, header included, stays within about 150 words. A larger pull request does not
+  get a longer message: say the main change and group the smaller ones in one sentence.
+- Write each paragraph as one line. Do not wrap lines inside the block: a line break in the block
+  is a line break in Chat.
+- One blank line between the paragraphs.
 
-### Wording
+### Sound like a person
 
-The message is technical and professional. It reads like a colleague who knows the change stating
-facts.
+The message goes out under the user's name, so it must read like the user typed it. A colleague
+who reads it should not be able to tell it was generated.
 
-- No pleasantries except the mention line. No "Hi team", "can you please", "kindly", "thanks in
-  advance", no sign-off, no emoji.
-- Use the common, literal word. "The check runs after validation", not "the check now lives behind
-  validation".
+- Write as the person who sends it. Use "I" for what the sender did ("I changed the webhook so
+  ...") and "we" for the team or the product ("we created a second shipment"). If the user says the
+  pull request is someone else's, write about the change without "I".
+- Start with the problem. No opening sentence about the message or the pull request: not "This PR
+  fixes", "This change introduces", "Here is a summary", "The purpose of this PR is".
+- Use the words a developer says out loud. "The webhook now ignores an event it has already seen",
+  not "added an idempotency guard to the route handler". Keep a technical term when a teammate
+  would use the same word when talking (webhook, timeout, database migration, retry).
+- Mix short and longer sentences. Do not start several sentences the same way or build them on the
+  same pattern.
+- Contractions are fine: "it's", "didn't", "can't".
+- State facts. No hedging about what the code does ("should", "might", "potentially"), and no
+  selling ("greatly improves", "much better", "more reliable"). Say what the change does and let
+  the reviewer judge it.
+- No AI vocabulary: not "robust", "seamless", "comprehensive", "streamline", "leverage", "ensure",
+  "enhance", "crucial", "key" as an adjective, "significantly", "address" for "fix".
 - No figurative verbs for plain facts: not "lands", "ships", "drops", "surfaces", "kicks in".
-- No AI vocabulary: not "robust", "seamless", "comprehensive", "streamline", "leverage", "ensure"
-  where "make sure" or a plain statement fits.
-- No em dashes. Use a period, a comma or a colon.
-- State numbers with their unit, as the source gives them: "60 units per 300 s", "1,024 JSON
-  characters".
-- Say what the code did and what it does: "was `Promise.allSettled`", "now runs in a `preHandler`".
-- Keep the names the code uses. Do not rename a function, a setting or an endpoint to something
-  more readable.
-- Never put a token, password, API key or connection string in the message, even one you saw in
-  the diff.
+- No forced groups of three, no "not only ... but also", no "Additionally", "Furthermore",
+  "Moreover", "Overall", "In summary".
+- No em dashes and no semicolons. Use a period or a comma.
+- No closing line: no summary, no "Let me know if you have questions", no thanks, no sign-off, no
+  emoji. The mention line is the only greeting.
+- State numbers with their unit, as the source gives them: "60 requests per 300 s", "up to 5
+  times".
+- Never put a token, password, API key or connection string in the message or in the note above
+  it, even one you saw in the diff.
 - Never add a line saying that the code was written with an AI tool or reviewed by an AI session,
   even when that is true or the user confirmed it. Do not offer such a line in the note. If the
   user asks for one, leave it out and say in the note that this skill does not add it. A direct
@@ -324,22 +337,19 @@ What is not available to a person typing:
 
 What the message uses, and why:
 
-- `*...*` around the whole of line 1, and `*Label*` for the section labels, each on a line of its
-  own.
-- Backticks around every file name, function, endpoint, setting, key and code value. This is also
-  what protects them: `*`, `_` and `~` format text, so an identifier such as `pending_secret_hash`
-  outside backticks can come out partly in italics.
-- A literal `•` followed by a space for bullets. It is a plain character, so it reads as a bullet
-  whether or not Chat converts markup in the pasted text.
+- `*...*` around the whole of line 1. That is the only formatting in the message.
 - Bare URLs.
-- Nothing else: no italics, no strikethrough, no quotes, no numbered lists, no code blocks.
+- Nothing else: no section labels, no bullets, no backticks, no italics, no strikethrough, no
+  quotes, no numbered lists, no code blocks. `*`, `_` and `~` format text, so a name that holds one
+  of them can come out partly in bold or italics. That is one more reason to describe things in
+  words instead of naming identifiers.
 
 One thing Google does not document: what happens to these characters when text is pasted, as
 opposed to typed. The help page describes characters added "as you type", and says that with
 *Live Markdown* off "after you send the message, the text converts to the format". It was tested
-once, on 2026-11-24: a message from this skill, pasted into Google Chat and sent, showed bold
+once, on 2026-11-24: a message from an earlier version of this skill, pasted into Google Chat and sent, showed bold
 section labels, inline code, the `•` bullets and a linked URL. That test did not record whether
-*Live Markdown* was on. If the user reports that the asterisks and backticks still show after
+*Live Markdown* was on. If the user reports that the asterisks still show after
 pasting, point them to that setting (Settings, then *Message & Media*) and do not claim a behavior
 the page does not state.
 
@@ -347,28 +357,34 @@ the page does not state.
 
 Read the block once as the reviewer, then check:
 
-1. Every number, file name, limit and behavior claim traces to a source from Step 2.
+1. Every number, limit, reason and behavior claim traces to a source from Step 2.
 2. Line 1 is `*<TICKET> <Component>: <summary>*`, with the asterisks and no other markup, and the
    mention line is singular for one pull request and plural for more.
 3. There is one link line per pull request, and each URL is the one the user gave, without a
    suffix.
-4. Each item on the "unchanged" line was checked against the diff stat or the whole diff.
-5. There is no *Not in scope* section, no *Verification* section and no gate or test result, and
-   no line says the code or the review was done with an AI tool.
-6. No `#`, no `[text](url)`, no `**`, no em dash, no line wrapped inside a paragraph.
-7. Every identifier is in backticks.
-8. No real name that the user did not give, and no secret.
-9. The note above the block says the mention has to be entered again, and names what was left out.
-10. The whole message is within about 350 words.
+4. The body is at most two plain paragraphs: why, then what was done, with at most one sentence on
+   a behavior change unless the user asked to stress it.
+5. No file name, path, function, class, table or config key, and no backticks, bullets or section
+   labels in the body.
+6. No line about what did not change, what the pull request does not do, or gate and test results,
+   and no line says the code or the review was done with an AI tool.
+7. Read it as the colleague who gets it. If a sentence sounds like a report or a press release,
+   rewrite it the way you would say it out loud. Check the "Sound like a person" list once more: no
+   opening "This PR", no AI vocabulary, no em dash, no semicolon, no closing line.
+8. No `#`, no `[text](url)`, no `**`, no line wrapped inside a paragraph.
+9. No real name that the user did not give, and no secret in the block or the note.
+10. The note above the block says the mention has to be entered again, and names what was left out.
+11. The whole message is within about 150 words.
 
 ## Worked example
 
 The example is invented: the service, the ticket and every number are made up, so that no real
-system is described here. Its shape and length are those of a review request a user accepted on
-2026-11-24.
+system is described here.
 
-The user asked for a review request for one pull request and gave no reviewer names. The ticket,
-and the decision record were available in the session.
+The user asked for a review request for one pull request and gave no reviewer names. The pull
+request touched the webhook route, the shipment service, the request schema, a new nightly job and
+a database migration, and also regenerated `package-lock.json` and renamed a test helper. The
+ticket was available in the session.
 
 The note above the block:
 
@@ -387,38 +403,21 @@ Hi @<reviewer> This PR is ready for review.
 
 Orders PR: https://bitbucket.org/<workspace>/<repo>/pull-requests/50
 
-*Why*
-`POST /api/v1/webhooks/carrier` created the shipment before it checked whether the event was already processed. The carrier sends an event again when the response takes longer than 10 s, up to 5 times, so one slow request could create 6 shipments for one order. The ticket lists 41 orders that were shipped twice in March.
+When our reply to the carrier took longer than 10 s, the carrier sent the same event again, up to 5 times, and we created a new shipment each time. The ticket lists 41 orders that were shipped twice in March.
 
-*What changed*
-• `carrierWebhook.routes.ts`: the handler first inserts the event id into the new table `webhook_events`. When the id is already there, it returns 200 and does nothing else.
-• `shipment.service.ts`: `createShipment` runs in the same transaction as that insert (was two separate calls).
-• `carrierWebhook.schema.ts`: `eventId` max 64 characters. A longer one gets 400 before any write.
-• `purgeWebhookEvents.job.ts`: a nightly job deletes `webhook_events` rows older than 30 days.
-
-*Behavior to check*
-• A repeated event returns 200 with an empty body. It returned 201 with the shipment before.
-• An event that arrives again after 30 days is processed a second time. This trade-off is accepted and described in `docs/adr/0017-webhook-idempotency.md`.
-• Each webhook request makes one more database write, adding about 3 ms.
-• The migration `0042_webhook_events.sql` has to run before this version starts.
-• Config and env vars are unchanged.
-
-*Also in the PR*
-`package-lock.json` is regenerated with no version change, and the test helper `buildOrder.ts` is renamed to `orderFactory.ts`.
+I changed the webhook so it saves each event before it does anything else. If the same event comes in again, it's ignored and no second shipment is created. Saving the event and creating the shipment now happen in one step, so a failure halfway can't leave one without the other. Saved events are deleted after 30 days. The new database migration has to run before this version starts.
 ```
 
 What to notice:
 
-- The header is the team's format, with line 1 in bold. The sections add to it and do not replace
-  it.
-- *Why* gives the effect in numbers a reviewer can weigh: 10 s, 5 repeats, 6 shipments for one
-  order, 41 orders shipped twice.
-- *Behavior to check* states the accepted trade-off as accepted and names where it is described,
-  so the reviewer judges it and does not report it as a defect.
-- The last bullet of *Behavior to check* names only config and env vars. A response code changed
-  (201 became 200) and a migration is in the diff, so neither "response codes" nor "deployment" is
-  on that line.
-- There is no *Not in scope* and no *Verification* section. The gates passed before the review
-  was requested, and the message does not repeat that.
-- The message is 240 words. Every number in it would have to be in the diff, the decision record
-  or the ticket. None is estimated.
+- The header is the team's format, with line 1 in bold. The body comes after it and does not
+  replace it.
+- The first paragraph gives the reason with numbers a reviewer can weigh: 10 s, 5 repeats, 41
+  orders shipped twice.
+- The second paragraph says what happens now, not which files changed. The lock file and the
+  renamed test helper are not mentioned.
+- The last sentence is the one thing the reviewer has to know before the deployment.
+- It reads like a developer wrote it: "I changed", "it's ignored", no labels, no bullets, no
+  opening "This PR".
+- The message is about 130 words. Every number in it would have to be in the diff or the ticket.
+  None is estimated.
