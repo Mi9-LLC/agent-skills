@@ -1,0 +1,14 @@
+N1	gh	quiet	error_max_turns	2	-	claude-opus-5-5	2bc7c257-2a95-4ac7-951e-983ff596c0c4
+N2	gh	quiet	error_max_turns	2	-	claude-opus-5-5	fd2bfda2-e655-48a3-ab0a-adfb59c2900d
+N3	bb	quiet	error_max_turns	2	-	claude-opus-5-5	aa97e76d-c97b-45ec-83b9-011cc8e5897c
+N4	bb	quiet	error_max_turns	2	-	claude-opus-5-5	2b7373ba-f7e5-44fa-8312-e2282f0f20a6
+N5	bb	quiet	success	2	-	claude-opus-5-5	4b52260a-2ce4-436e-895d-bac5ee2a9636
+N6	bb	quiet	error_max_turns	2	-	claude-opus-5-5	42de0782-9af0-499f-aa8b-ae0507b63155
+N7	bb	quiet	error_max_turns	4	"skill":"plan-eng-review" 	claude-opus-5-5	ebaef06c-7d6b-48e4-9e95-1d1cf9645cbf
+N8	bb	quiet	success	2	-	claude-opus-5-5	b29d18bc-1ca3-40c6-aa65-4806b014b838
+P1	bb	FIRED	error_max_turns	4	"skill":"pr-review" 	claude-opus-5-5	38b64db3-065a-48a1-b07c-7fc15d6b9261
+P2	bb	FIRED	error_max_turns	5	"skill":"pr-review" 	claude-opus-5-5	9ab9b264-1755-478e-9f4d-2fd37390a7b6
+P3	bb	FIRED	error_max_turns	5	"skill":"pr-review" 	claude-opus-5-5	bdd79763-6bc3-4d27-96db-c555a5d63d90
+P4	bb	FIRED	error_max_turns	5	"skill":"pr-review" 	claude-opus-5-5	aff0e7a9-a028-4632-981f-430d47fefdb4
+P5	bb	FIRED	error_max_turns	5	"skill":"pr-review" 	claude-opus-5-5	e51e9fbb-ff54-4a29-904f-b59075d3c384
+P6	bb	FIRED	error_max_turns	5	"skill":"pr-review" 	claude-opus-5-5	3d872f8c-ce95-4b62-bdc7-b6b43124c5a6
