@@ -1,18 +1,17 @@
 ---
 name: pr-review-request
 description: >-
-  Write the Google Chat message that asks colleagues to review one or more open pull requests: the
-  team header, then two short paragraphs in plain words that read as written by a person (why the
-  change was made, and what was done), every fact read from the pull request, its diff and the
-  ticket. Use it when the user wants a review request, a
-  "ready for review" message or a pull request announcement for the team chat: "write a review
-  request for PR 50", "ask the team to review these PRs", "draft the Google Chat message for my
-  pull request", "announce PR 394 and PR 27 for review", or a pasted PR URL with "ready for
-  review, write the message". Outputs one code block to paste and posts nothing. Do NOT use it
-  to review a pull request, which is pr-review's job, even when "PR" and "review" both appear
-  ("review PR 29", "can you review this pull request"); to brief another AI session to review the
-  work (delegation-prompt); to reply to a reviewer's comments on a pull request; or to write the
-  pull request's own title or description.
+  Write the Google Chat message that asks colleagues to review open pull requests: the team
+  header, then two short plain paragraphs that read as written by a person (why the change was
+  made, what was done), every fact taken from the pull request, its diff and the ticket. Use it
+  for a review request or a "ready for review" post for the team chat: "write a review request for
+  PR 50", "ask the team to review these PRs", "draft the Google Chat message for my pull request",
+  or a pasted PR URL with "ready for review, write the message". A prompt that starts "Review
+  request for <URL>" asks for this message, not for a review, even when the description and the
+  diff are pasted below it. Outputs one code block to paste and posts nothing. Do NOT use it to
+  review a pull request (pr-review), even when "PR" and "review" both appear ("review PR 29", "can
+  you review this pull request"); to brief another AI session (delegation-prompt); to reply to a
+  reviewer's comments; or to write the pull request's own title or description.
 disallowed-tools: Edit, Write, NotebookEdit
 argument-hint: "<pull request URL or number> [more URLs or numbers]"
 ---
