@@ -421,9 +421,10 @@ fixing the gaps hides whether the pass ran at all.
      commits, also name the range that was reviewed. Then the status of each finding of the earlier
      review, from Step 6: fixed, not fixed, or cannot be fixed.
    - The pull request overview: what it does, its size, the number of files changed.
-   - The findings-count table by severity.
-   - Every CRITICAL issue, with file, line and a one-line description.
-   - The top five HIGH-priority issues, briefly.
+   - The findings-count table by severity, with all four rows (CRITICAL, HIGH, MEDIUM, LOW), even
+     when every count is 0.
+   - Every CRITICAL issue, with file, line and a one-line description, or "None."
+   - The top five HIGH-priority issues, briefly, or "None."
    - What looks good.
    - The verdict.
 
@@ -440,9 +441,12 @@ fixing the gaps hides whether the pass ran at all.
      Do not wrap hashes in backticks to stop it. The user decided this on 2026-09-16; on 2026-10-01 a
      run misread the rendered links as a breach and nearly wrapped the hashes in backticks.
 
-   If no issues were found, the comment reads, after the marker line, the head line and any
-   re-review lines: "No issues found. Checked for bugs, CLAUDE.md compliance, and the claims made in
-   the commit messages and description."
+   If no issues were found, the comment still has every section in the list above, including the
+   findings-count table with 0 in every row and "None." under CRITICAL and HIGH. Then it ends with:
+   "No issues found. Checked for bugs, CLAUDE.md compliance, and the claims made in the commit
+   messages and description." Do not shorten it to that sentence alone: on 2026-12-18 the re-review
+   of pull request #1606 in mi9retail/merchant-web-api was posted that way, and the user asked for
+   the same table the first review had, showing 0 issues. The comment was edited to add it.
 
    Where a bug is found, describe the exact fix in the comment. Do not push code.
 3. **Post the comment with `BITBUCKET_CREATE_PULL_REQUEST_COMMENT`. Do not ask the user first.** Do
