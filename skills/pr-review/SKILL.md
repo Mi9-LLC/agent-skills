@@ -172,7 +172,7 @@ before pinning a checkout: the pin is a clone, and a skipped pull request should
     This is the same rule as Step 8: silence is not consent, and a re-review ends in a second comment
     on the pull request.
 
-    On 2026-10-01 pull request #31 in mi9retail/nexus-transformation-service carried a marker
+    On 2026-10-01 a pull request carried a marker
     comment posted on 2026-09-23 at head `ac953395e94b`, when the pull request had 60 files. The head
     was now `2dbb1401e4fb`: 100 commits had been added and the pull request had 354 files. Stopping
     would have left a review of 60 files standing for 354. The user chose a full re-review.
@@ -444,9 +444,9 @@ fixing the gaps hides whether the pass ran at all.
    If no issues were found, the comment still has every section in the list above, including the
    findings-count table with 0 in every row and "None." under CRITICAL and HIGH. Then it ends with:
    "No issues found. Checked for bugs, CLAUDE.md compliance, and the claims made in the commit
-   messages and description." Do not shorten it to that sentence alone: on 2026-12-18 the re-review
-   of pull request #1606 in mi9retail/merchant-web-api was posted that way, and the user asked for
-   the same table the first review had, showing 0 issues. The comment was edited to add it.
+   messages and description." Do not shorten it to that sentence alone: on 2026-12-18 a re-review
+   was posted that way, and the user asked for the same table the first review had, showing 0
+   issues.
 
    Where a bug is found, describe the exact fix in the comment. Do not push code.
 3. **Post the comment with `BITBUCKET_CREATE_PULL_REQUEST_COMMENT`. Do not ask the user first.** Do
