@@ -28,8 +28,17 @@ disallowed-tools: Edit, NotebookEdit
 - `<workspace>/<repo> <pr-number>` means a pull request in another Bitbucket repository.
 - `--no-comment` means do every step up to and including Step 7, then stop. Post nothing to
   Bitbucket.
+- `--re-review full` and `--re-review new-commits` are for a run with no person present, for
+  example a script that runs `claude -p` with `/pr-review <n> --re-review new-commits` after each
+  fix round. The argument is the answer Step 2 would otherwise ask for, so the run never calls
+  `AskUserQuestion` and never stops because of an earlier marker comment. `full` reviews the whole
+  pull request at the current head. `new-commits` reviews only the commits added after the head
+  that the newest marker comment names. Either one can be combined with `--no-comment`. Step 2 has
+  the detail. `--re-review` with no value or with any other value is an error: stop before Step 1
+  and say so.
 
-Examples: `review PR 29`, `review PR 29 --no-comment`, `review PR 12 in <workspace>/<repo>`.
+Examples: `review PR 29`, `review PR 29 --no-comment`, `review PR 12 in <workspace>/<repo>`,
+`review PR 29 --re-review new-commits --no-comment`.
 
 **A review request is not a review.** If the user asked for the message that asks colleagues to
 review the pull request ("review request for PR 50", "write the ready-for-review message",
@@ -134,7 +143,8 @@ before pinning a checkout: the pin is a clone, and a skipped pull request should
   1 already fetched the state.
 - The pull request is a draft. Step 1 already fetched the draft flag.
 - The change does not need review: an automated pull request, or a change that is trivially and
-  obviously correct. This one is your judgement.
+  obviously correct. This one is your judgement. It does not apply when `--re-review` was given:
+  the person or script that passed it has already decided the pull request needs a review.
 - This procedure has already posted its review at the current head. One
   `BITBUCKET_GET_REPOSITORIES_PULLREQUESTS_COMMENTS` call answers this: look for a top-level comment
   whose first line is exactly `Code review by pr-review`, the marker Step 8 puts on every comment it
@@ -151,6 +161,9 @@ before pinning a checkout: the pin is a clone, and a skipped pull request should
   around the hash; ignore the backticks. One of the two hashes may be abbreviated:
   Bitbucket gives the source commit as 12 characters. They match when the shorter one is the start of
   the longer one.
+
+  Without `--re-review`, the two cases below decide. With `--re-review`, the paragraphs after them
+  decide instead.
 
   - **The same head.** The condition holds. Stop.
   - **A different head, or no head line.** A comment posted before Step 8 required the head line has
@@ -170,15 +183,34 @@ before pinning a checkout: the pin is a clone, and a skipped pull request should
 
     A declined or unanswered question means stop. **When `AskUserQuestion` is not available, stop.**
     This is the same rule as Step 8: silence is not consent, and a re-review ends in a second comment
-    on the pull request.
+    on the pull request. A run with no person present passes `--re-review` instead.
 
     On 2026-10-01 a pull request carried a marker
     comment posted on 2026-09-23 at head `ac953395e94b`, when the pull request had 60 files. The head
     was now `2dbb1401e4fb`: 100 commits had been added and the pull request had 354 files. Stopping
     would have left a review of 60 files standing for 354. The user chose a full re-review.
 
-If any condition is true, stop and do not go on. Say which condition stopped you. The one exception
-is a marker comment at a different head, or with no head line: there the user's answer decides.
+  **With `--re-review full`.** Do a full review at the current head. This holds when the newest
+  marker comment names the same head, a different head or no head, and when there is no marker
+  comment at all. Do not ask and do not stop.
+
+  **With `--re-review new-commits`.** Review only the commits after the head that the newest marker
+  comment names, as option 2 above describes. Do not ask and do not stop.
+
+  - When that head is the current head, no commits were added since the earlier review. Do not
+    review again: Step 3 still pins the head, then skip Steps 4 and 5 and items 1 to 5 of Step 6.
+    Step 6 item 6 settles the status of each earlier finding, and Steps 7 and 8 report those
+    statuses. The verdict then rests on the earlier findings that are not fixed or cannot be fixed.
+  - When there is no marker comment, or the newest one has no head line, there is no earlier head
+    to start from. Do a full review instead, and say in the report and the comment that
+    `new-commits` fell back to a full review and why.
+  - When Step 3 finds that the earlier head is not an ancestor of the current head, a rebase or a
+    force push removed it. Do a full review instead, and say so in the report and the comment in
+    the same way.
+
+If any condition is true, stop and do not go on. Say which condition stopped you. There are two
+exceptions. A marker comment at a different head, or with no head line: there the user's answer
+decides. Any marker comment when `--re-review` was given: there the argument decides.
 
 A pull request written by Claude still gets reviewed. Being AI-generated is not a skip condition.
 
@@ -227,6 +259,21 @@ Anything else that differs is real. Stop on it.
 Record both full hashes; they go in the report header. All file reading and every command in Steps 5
 and 6 runs against the pinned checkout, using absolute paths. Tell every subagent to use the pinned
 path.
+
+For a review of only the new commits, from Step 2 option 2 or `--re-review new-commits`, check the
+earlier head in the pinned checkout when it differs from the current head:
+
+```bash
+git -C <pinned> rev-parse --verify --quiet "<earlier head>^{commit}" || git -C <pinned> fetch --quiet origin
+git -C <pinned> rev-parse --verify --quiet "<earlier head>^{commit}"
+git -C <pinned> merge-base --is-ancestor <earlier head> <head>
+```
+
+The first line fetches from origin only when the clone does not have the earlier head. The second
+prints its full hash, which also works for a 12-character hash. If the second line prints nothing
+or the third exits non-zero, the earlier head is not an ancestor of the current head. Without
+`--re-review`, ask again as Step 2 option 2 says. With `--re-review new-commits`, do a full review
+instead, as Step 2 says.
 
 ## Step 4 — Collect the CLAUDE.md scope
 
@@ -359,11 +406,20 @@ finds most of what matters. Do not drop this step and do not merge it into Step 
    Name in the report the exact commands you ran, not the category. A gate that cannot run is
    reported as not run, with the reason, rather than left looking like it passed.
 6. **On a re-review, settle the status of each earlier finding.** This applies when Step 2 found a
-   marker comment at a different head and the user chose a re-review. Take the earlier findings
+   marker comment at a different head and the user chose a re-review, and when `--re-review` was
+   given and Step 2 found a marker comment at any head. Take the earlier findings
    from that comment and, if it exists, from the earlier report at the path Step 7 writes, before
-   Step 7 writes over it. Check each one against the pinned head and record its status: fixed, not
-   fixed, or cannot be fixed, with the evidence, as for any other claim. The report and Step 8 both
-   need this list.
+   Step 7 writes over it. The earlier findings include the findings that comment itself listed from
+   a review before it as not fixed or cannot be fixed. Check each one against the pinned head and
+   record its status: fixed, not fixed, cannot be fixed, or withdrawn, with the evidence, as for any
+   other claim. The report and Step 8 both need this list.
+
+   Withdrawn applies only when the prompt that started the run names a file of responses to earlier
+   findings, for example a file where another model rejects a finding and gives the reason. Read
+   that file. Treat each rejection of a finding that is not fixed as a claim to check against the
+   code at the pinned head, as in item 1. When the rejection holds, the finding is withdrawn: quote
+   the rejection and the evidence that settles it. When it does not hold, the finding stays not
+   fixed: quote the rejection and the evidence against it.
 
 Merge the findings from this step with the validated findings from Step 5 into one list. Label each
 finding with the stage that produced it, "diff pass" or "verification pass", so a reader can tell
@@ -413,13 +469,21 @@ fixing the gaps hides whether the pass ran at all.
    `Reviewed at head <hash>.`, where `<hash>` is the full 40-character `HEAD=` hash from Step 3. Step
    2 of a later run reads both lines: the first finds this procedure's comment, and the second tells
    it whether the pull request has moved since. Together they stop this procedure posting twice on
-   one pull request at one head. Then:
+   one pull request at one head, unless `--re-review` was given. Then:
 
    - On a re-review, say so directly after the head line: that this is a re-review at a new head,
      the date and head of the review it replaces, and why it replaces it, for example "100 commits
      were added since and the pull request grew from 60 to 354 files". On a review of only the new
      commits, also name the range that was reviewed. Then the status of each finding of the earlier
-     review, from Step 6: fixed, not fixed, or cannot be fixed.
+     review, from Step 6: fixed, not fixed, cannot be fixed, or withdrawn with the reason in one
+     line.
+   - With `--re-review`, the re-review line also names the argument, for example "Re-review
+     (--re-review new-commits) of the review at head <earlier hash>". At the same head, say instead
+     that this is a re-review at the same head as the review it replaces. With `full`, say that the
+     whole pull request was reviewed again. With `new-commits`, say that no commits were added
+     since that review, so nothing new was reviewed and this comment gives only the status of the
+     earlier findings. The findings-count table then counts the earlier findings that are not fixed
+     or cannot be fixed. When `new-commits` fell back to a full review, say why.
    - The pull request overview: what it does, its size, the number of files changed.
    - The findings-count table by severity, with all four rows (CRITICAL, HIGH, MEDIUM, LOW), even
      when every count is 0.
@@ -473,8 +537,8 @@ fixing the gaps hides whether the pass ran at all.
      outcome: fix it in the implementation session and push, reply to the review comment with the
      reason the finding is wrong, or create a Jira ticket and reply with its key. After any fix, run
      `/pr-review <pull request URL>` again in a new Claude Code session and choose the full
-     re-review. When no finding needs a fix and the verdict is approve or approve with changes,
-     `/pr-review-request <pull request URL>` follows the replies.
+     re-review, or pass `--re-review full`. When no finding needs a fix and the verdict is approve
+     or approve with changes, `/pr-review-request <pull request URL>` follows the replies.
    - **No such findings, and the verdict is approve or approve with changes.**
      `/pr-review-request <pull request URL>`.
 

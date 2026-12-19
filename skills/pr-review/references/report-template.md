@@ -369,10 +369,15 @@ Add these only when the pull request calls for them, and number them in sequence
   during the review that this pull request did not cause. Say plainly that it is not a finding
   against this change, so nobody reads it as one.
 - **The earlier review, and the status of its findings.** Required on a re-review, when Step 2 found
-  this procedure's comment at an older head. Name the review this one replaces by its date and head
-  hash, and say why it is replaced. Then a table with one row per finding of the earlier review: its
-  number and title, its status at this head (fixed, not fixed, or cannot be fixed), and the evidence
-  for that status, quoted as for any finding.
+  this procedure's comment at an older head, or when `--re-review` was given and Step 2 found it at
+  any head. Name the review this one replaces by its date and head hash, give the current head, and
+  say why it is replaced. With `--re-review`, say which kind ran (`full` or `new-commits`), whether
+  the earlier head is the current head, and, when `new-commits` fell back to a full review, why.
+  Then a table with one row per finding of the earlier review: its number and title, its status at
+  this head (fixed, not fixed, cannot be fixed, or withdrawn), and the evidence for that status,
+  quoted as for any finding. When a responses file was given, name it, and in the row of each
+  finding it rejected quote the rejection: the finding is withdrawn when the rejection held and
+  stays not fixed when it did not.
 
 ## 10. What looks good
 
