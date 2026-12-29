@@ -34,7 +34,11 @@ never tell a reviewer what you think of the code.
    has no findings. Never tell it to use `--no-comment`. A review that is only in the reviewer's
    message or in its report file does not count: do not take findings from there, and handle the
    round in step 2 as a review that posted nothing.
-6. **Every finding gets an answer on the pull request**, at every severity.
+6. **You must post your answers on the same pull request after every round in which you handled
+   findings**, as step 5 says: also when you fixed nothing and pushed nothing, and also when the run
+   stops before the round is finished. Every finding gets an answer there, at every severity. An
+   outcome that is only in the chat does not count. With rule 5, the comments of the pull request then
+   show the outcome of every review session and of every fix session.
 7. Never put a key, token, password or connection string into a comment, a commit or a brief.
 
 ## Before round 1
@@ -107,7 +111,9 @@ of the result, and it can be about a turn in the middle of the review.
 - **There is none, and the reviewer has stopped.** Its last message starts with `REVIEW STOPPED` and
   gives the reason. When the pull request was merged, declined or made a draft, end the run. Otherwise
   start the same round once more with a new session. If that one also posts nothing, tell the user the
-  reason and ask how to go on.
+  reason and ask how to go on. Each time a review session stops without a review, first post one
+  top-level comment, so the pull request shows the outcome of that session too:
+  `Review round <n> of 5: the review session stopped and posted no review. Reason: <reason>`.
 
 ### 3. Check each finding
 
@@ -141,7 +147,9 @@ responses file (step 5) and never ask about the same finding twice.
 
 ### 5. Update the pull request
 
-Post one reply under the review comment. Create it with `BITBUCKET_CREATE_PULL_REQUEST_COMMENT` and
+Post one reply under the review comment, in every round in which the review left something to answer:
+new findings, or earlier findings it reports as not fixed. Post it also when you changed nothing, and
+post it before step 6. Create it with `BITBUCKET_CREATE_PULL_REQUEST_COMMENT` and
 `parent_comment_id` set to that comment's id, and read it back to see that it is a reply and not a
 new comment.
 
@@ -166,7 +174,12 @@ Checks: <commands and results>
 ```
 
 "Fixed" and "Valid, not fixed" are not open. "Wrong" stays open until a reviewer has accepted the
-reason. When the review had no findings, post no reply: its comment already shows 0.
+reason. Only a review with nothing open gets no reply: there was nothing to address, and its comment
+already shows 0.
+
+When the run stops before a round is finished (the user ends it, a push stays refused, a check keeps
+failing), post the reply before you stop. A finding you did not handle gets the outcome "Open" with
+the reason, and it counts as open.
 
 When a fix made the description wrong, read the live description again, because others may have edited
 it, and change only the wrong part.
@@ -189,6 +202,9 @@ The count of rounds is on the pull request, in the first line of each reply. Rea
 context was summarized. A round that was started again because the reviewer posted nothing counts once.
 
 ## End of the run
+
+First read the comments of the pull request once more. Every review comment of this run that left
+something to answer must have your reply under it. Post a missing reply before you report.
 
 Report in short, plain sentences:
 
