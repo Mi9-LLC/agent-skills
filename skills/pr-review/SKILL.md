@@ -8,11 +8,10 @@ description: >-
   is asked for in any wording, including "review PR 29", "review this pull request", "can you
   review the PR", "review pull request 12 in <workspace>/<repo>", a pasted
   bitbucket.org/.../pull-requests/<n> URL, or a request for a PR review report or a review comment
-  on a PR. Bitbucket only, through the Composio MCP tools. Do NOT use it for a review request
-  ("Review request for <URL>"), the chat message that asks colleagues for a review
-  (pr-review-request); for a GitHub pull request, which needs gh or a general code-review skill;
-  for local changes with no pull request behind them; or for a branch or a diff never opened as a
-  pull request.
+  on a PR. Bitbucket only, through the Composio MCP tools. Do NOT use it when the findings must
+  also be fixed ("review and fix PR 29": pr-review-loop); for a review request ("Review request for
+  <URL>"), the chat message that asks colleagues for a review (pr-review-request); for a GitHub pull
+  request; or for local changes, a branch or a diff with no pull request behind them.
 model: opus
 disallowed-tools: Edit, NotebookEdit
 ---

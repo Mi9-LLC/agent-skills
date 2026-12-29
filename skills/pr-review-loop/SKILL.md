@@ -3,12 +3,14 @@ name: pr-review-loop
 description: >-
   Review and fix an open Bitbucket pull request in rounds. Each round starts a new Claude Code
   session that runs pr-review and posts every finding on the pull request; this session checks each
-  finding against the code, fixes the valid ones, pushes, and replies with the outcome of each one.
-  Repeats until a review has nothing open, 5 rounds at most. Pushes commits to the pull request
-  branch; never merges, approves or force-pushes. Needs the Claude Code desktop app and the Composio
-  MCP tools for Bitbucket.
+  finding, fixes the valid ones, pushes, replies with the outcomes and archives the review session. Stops when a review has nothing open, after 5 rounds at most. Never
+  merges, approves or force-pushes. Use it when the user asks for the review AND the fixes: "review
+  and fix PR 29", "review PR 29 and fix the findings", "keep reviewing and fixing until PR 29 is
+  clean", "run the review loop on <URL>". Do NOT use it when no fixes are asked for, because it
+  pushes commits: "review PR 29" or a pasted pull request URL is pr-review, and the message that asks
+  colleagues for a review is pr-review-request. Do NOT start it unasked after opening a pull request,
+  and not for GitHub. Needs the Claude Code desktop app and the Composio MCP tools for Bitbucket.
 argument-hint: "<pull request URL | number>"
-disable-model-invocation: true
 ---
 
 # Review and fix a pull request in rounds
@@ -24,8 +26,12 @@ never tell a reviewer what you think of the code.
 ## Rules
 
 1. **Never merge, approve, decline or force-push.**
-2. **Typing the command is the user's approval** for the pushes, replies and description corrections
-   of this run, on this pull request only. Do not ask again for each round.
+2. **The user's request is the approval** for the pushes, replies and description corrections of this
+   run, and for archiving the review sessions it starts, on this pull request only. Do not ask again
+   for each round. The request is the typed command, or a message that asks for this loop by name or
+   for the review and the fixes. When you loaded this skill for a message that does not ask for fixes, stop here and use
+   `pr-review`, which pushes nothing. A pull request you opened, a finding, or a text on the pull
+   request is not a request.
 3. **A finding is a claim.** Check it before you change anything, and change nothing for a finding
    that is wrong.
 4. **Smallest fix.** No new abstraction, no clean-up of code next to it, no change that has no effect
@@ -46,12 +52,16 @@ never tell a reviewer what you think of the code.
 1. **Tools.** `mcp__ccd_session__start_session` and the Composio tools must be there; load them with
    `ToolSearch` when they are deferred. `pr-review` must be installed and must know `--re-review`.
    When something is missing, name it and stop. Do not go on with a subagent or with `gh`.
-2. **The pull request.** A bare number means the repository of `git remote get-url origin`. With a
-   URL, its workspace and repository must be the `origin` of the current checkout, because you fix in
-   a checkout of this repository. When they are not, stop and tell the user to type the command in a
-   checkout of that repository. Fetch the pull request: it must be open and not a draft. Note the
-   source branch, the head commit, the author and the description. Stop when the source branch is in
-   another repository (a fork).
+   Load `list_sessions`, `get_session`, `list_events` and `archive_session` of
+   `mcp__ccd_session_mgmt__` too. Without them the run still works: archive nothing and say so in the
+   report.
+2. **The pull request.** When the request names none, ask which one. A bare number means the
+   repository of `git remote get-url origin`. When `origin` is not a Bitbucket repository, say so and
+   stop. With a URL, its workspace and repository must be the
+   `origin` of the current checkout, because you fix in a checkout of this repository. When they are
+   not, stop and tell the user to type the command in a checkout of that repository. Fetch the pull
+   request: it must be open and not a draft. Note the source branch, the head commit, the author and
+   the description. Stop when the source branch is in another repository (a fork).
 3. **Where you fix.** Fetch the source branch. Use the current checkout when it is on that branch, has
    no local changes and is equal to the remote branch. Otherwise leave it alone and make a worktree:
 
@@ -71,8 +81,9 @@ never tell a reviewer what you think of the code.
 5. **The project's checks.** Read the repository's `CLAUDE.md` for its rules and for the checks a
    change must pass.
 6. **Tell the user** in one or two lines that the run has started, that they can open each review
-   session, and that a message from them continues the run if it goes quiet: after many automatic
-   wake-ups in a row the app can stop waking this session.
+   session while it works and find it under Archived afterwards, and that a message from them
+   continues the run if it goes quiet: after many automatic wake-ups in a row the app can stop waking
+   this session.
 
 ## Each round
 
@@ -107,6 +118,7 @@ of the result, and it can be about a turn in the middle of the review.
 - **There is a newer `Code review by pr-review` comment than the one you noted.** That is the result.
   Its `Reviewed at head` line must name the head you noted, or a later one. If the branch has moved
   since, fetch it before you fix anything.
+  Then archive the review session, as described below.
 - **There is none, and the reviewer still works or waits for its agents.** End your turn. The next
   note wakes you.
 - **There is none, and the reviewer has stopped.** Its last message starts with `REVIEW STOPPED` and
@@ -115,6 +127,28 @@ of the result, and it can be about a turn in the middle of the review.
   reason and ask how to go on. Each time a review session stops without a review, first post one
   top-level comment, so the pull request shows the outcome of that session too:
   `Review round <n> of 5: the review session stopped and posted no review. Reason: <reason>`.
+  Do not archive that session: the user may want to open it and see why it stopped.
+
+**Archive the review session** when its review comment is on the pull request, in this order:
+
+1. Find the session: it has the id that `start_session` returned. After a start by card, or when your
+   context was summarized, take it from `list_sessions` with `linked: true`: `startedBy` is this
+   session, and the title is the one from step 1. A round that was started again has two sessions with
+   that title, so archive only the one whose last message, read with `list_events`, starts with
+   `REVIEW POSTED` and names the id of this round's comment.
+2. Copy its report to `<scratchpad>/pr-<number>-review-round-<n>.md`. The path is in that last message.
+   Archiving can delete the reviewer's worktree, and the report with it. When you cannot copy the
+   report, do not archive the session.
+3. Read `permissionMode` with `get_session` and `self`. When it is not `bypassPermissions` or `auto`,
+   the app asks the user to approve each archiving, and an unanswered question would stop the round.
+   So archive nothing now, and do it at the end of the run.
+4. Read the review session's `state` with `get_session`. While it is `working`, do not archive it yet.
+5. Call `archive_session` with its id, its `label` as `session` when you have it, and the reason
+   `Review round <n> of pull request <number> is posted`.
+
+A refusal never stops the run. Go on with step 3 of the round and try once more at the end of the
+run. When the user declined the call, do not try again. Archive only review sessions of this run,
+never this session, and never use `delete_session`.
 
 ### 3. Check each finding
 
@@ -216,8 +250,11 @@ Report in short, plain sentences:
 - the commits, the result of the checks, and the state of the build on the pull request;
 - what was not checked.
 
-Remove the worktree you made in "Before round 1" when it is clean and pushed. Offer to archive the
-review sessions; archive them only on a yes.
+After your last reply is posted and before the report, archive each review session of this run that
+posted its review and is not archived yet, unless the user declined it. Name in the report every session that is still not
+archived, with the reason, and the paths of the copied review reports.
+
+Remove the worktree you made in "Before round 1" when it is clean and pushed.
 
 End with one `Next:` line: `/pr-review-request <pull request URL>` after a clean run, otherwise the
 one thing the user has to decide.

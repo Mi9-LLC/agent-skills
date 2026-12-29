@@ -16,7 +16,7 @@ so use that folder where the file says `${CLAUDE_SKILL_DIR}`.
 findings. Check each answer "wrong" against the code, as the skill says for a responses file. A
 finding with the answer "valid, not fixed" is settled: list it on one line with its reason, and do
 not count it in the table.
-[From round 2] The report of the earlier round is `<absolute path>`, if it still exists.
+[From round 2] The report of the earlier round is `<absolute path of your copy>`, if there is one.
 
 Additions to the skill for this run:
 
@@ -45,7 +45,8 @@ Additions to the skill for this run:
    if it is missing again, go on without it and say so in the report.
 5. Read and comment only. Do not change code, push, merge, approve, or edit the description. Do not
    change files in another worktree or in the main checkout.
-6. Ask no questions. When you cannot finish, stop and give the reason.
+6. Ask no questions. When you cannot finish, stop and give the reason. Never start the skill
+   `pr-review-loop`, and never start another session: the session that started you runs the rounds.
 7. Every time you read the pull request's comments, call
    `BITBUCKET_GET_REPOSITORIES_PULLREQUESTS_COMMENTS` with `sort: "-created_on"` and `pagelen: 100`,
    and read the next page while the response has `next`. With the defaults the tool returns 10
@@ -54,7 +55,9 @@ Additions to the skill for this run:
 Your last message, and your recap if you give one, starts with one of these lines:
 - REVIEW POSTED: comment <id>, head <hash>, <n> CRITICAL, <n> HIGH, <n> MEDIUM, <n> LOW
 - REVIEW STOPPED: <reason>
-After the first one, give the absolute path of the report.
+After the first one, give the absolute path of the report. The session that started you copies the
+report and then archives this session, and its worktree can be deleted. So leave nothing that matters
+only in this session or in another file of its worktree.
 ```
 
 ## `background`
