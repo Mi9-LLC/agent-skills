@@ -81,10 +81,11 @@ never tell a reviewer what you think of the code.
 Note the id of the newest comment whose first line is `Code review by pr-review`, or that there is
 none, and note the head commit. Step 2 needs both.
 
-Here and in step 2, read the comments with `BITBUCKET_GET_REPOSITORIES_PULLREQUESTS_COMMENTS`,
-`sort: "-created_on"` and `pagelen: 100`, and read the next page while the response has `next`. With
-the defaults the tool returns 10 comments, the oldest first, so on a pull request with more than 10
-comments the newest review comment is not in the answer.
+Every time you read the comments of the pull request, in every step and at the end of the run, use
+`BITBUCKET_GET_REPOSITORIES_PULLREQUESTS_COMMENTS` with `sort: "-created_on"` and `pagelen: 100`,
+and read the next page while the response has `next`. With the defaults the tool returns 10
+comments, the oldest first, so on a pull request with more than 10 comments the newest review comment
+is not in the answer.
 
 Fill in `references/reviewer-brief.md` and start the session with it: `initiation: "user_asked"`,
 `context: "fresh"`, `use_worktree: true`, `wake_when_done: true`, title
@@ -178,8 +179,9 @@ reason. Only a review with nothing open gets no reply: there was nothing to addr
 already shows 0.
 
 When the run stops before a round is finished (the user ends it, a push stays refused, a check keeps
-failing), post the reply before you stop. A finding you did not handle gets the outcome "Open" with
-the reason, and it counts as open.
+failing), post the reply before you stop. A finding that you did not handle, or whose fix is not on
+the pull request branch, gets the outcome "Open" with the reason, and it counts as open. "Fixed"
+is only for a fix that is pushed.
 
 When a fix made the description wrong, read the live description again, because others may have edited
 it, and change only the wrong part.
