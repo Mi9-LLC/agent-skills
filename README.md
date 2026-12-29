@@ -1073,7 +1073,7 @@ npx skills add https://github.com/Mi9-LLC/agent-skills --skill pr-review
 
 **Why separate sessions.** A session that wrote or fixed the code tends to agree with itself. The reviewer therefore starts with an empty context, gets no opinion about the code, and never fixes anything; the fixing session never reviews. When the fixing session calls every finding wrong and changes nothing, one more round lets a new reviewer check those reasons.
 
-**Requirements.** The Claude Code desktop app: the skill needs the app's tool that starts a session, and in a terminal it says so and stops. The Composio MCP server with a Bitbucket connection. [`pr-review`](#pr-review) installed, in a version that knows `--re-review`. The right to push to the pull request's branch.
+**Requirements.** The Claude Code desktop app: the skill needs the app's tool that starts a session, and in a terminal it says so and stops. A checkout of the pull request's repository: type the command there, because the fixes are made in it, and with a URL of another repository the skill stops. The Composio MCP server with a Bitbucket connection. [`pr-review`](#pr-review) installed, in a version that knows `--re-review`. The right to push to the pull request's branch.
 
 **How to run.** **Manual-only** (`disable-model-invocation: true`), because it pushes commits and starts sessions. Typing the command is your approval for the pushes and replies of that run:
 
