@@ -42,9 +42,12 @@ never tell a reviewer what you think of the code.
 1. **Tools.** `mcp__ccd_session__start_session` and the Composio tools must be there; load them with
    `ToolSearch` when they are deferred. `pr-review` must be installed and must know `--re-review`.
    When something is missing, name it and stop. Do not go on with a subagent or with `gh`.
-2. **The pull request.** A bare number means the repository of `git remote get-url origin`. Fetch it:
-   it must be open and not a draft. Note the source branch, the head commit, the author and the
-   description. Stop when the source branch is in another repository (a fork).
+2. **The pull request.** A bare number means the repository of `git remote get-url origin`. With a
+   URL, its workspace and repository must be the `origin` of the current checkout, because you fix in
+   a checkout of this repository. When they are not, stop and tell the user to type the command in a
+   checkout of that repository. Fetch the pull request: it must be open and not a draft. Note the
+   source branch, the head commit, the author and the description. Stop when the source branch is in
+   another repository (a fork).
 3. **Where you fix.** Fetch the source branch. Use the current checkout when it is on that branch, has
    no local changes and is equal to the remote branch. Otherwise leave it alone and make a worktree:
 
@@ -55,6 +58,10 @@ never tell a reviewer what you think of the code.
    `--detach` is needed because git refuses to check out a branch that is checked out somewhere else.
    Push from it with `git push origin HEAD:<source branch>`. When the user's local branch has commits
    that are not pushed, say so: the review does not see them.
+
+   A new worktree has no installed dependencies, so every check would fail there for a reason that is
+   not your change. Install them in the worktree before the first check, with the install command the
+   repository's CI configuration runs, flags and config file included.
 4. **Someone else's pull request.** When the author is not the user, ask once whether you may push to
    it. On a no, stop.
 5. **The project's checks.** Read the repository's `CLAUDE.md` for its rules and for the checks a
@@ -69,6 +76,11 @@ never tell a reviewer what you think of the code.
 
 Note the id of the newest comment whose first line is `Code review by pr-review`, or that there is
 none, and note the head commit. Step 2 needs both.
+
+Here and in step 2, read the comments with `BITBUCKET_GET_REPOSITORIES_PULLREQUESTS_COMMENTS`,
+`sort: "-created_on"` and `pagelen: 100`, and read the next page while the response has `next`. With
+the defaults the tool returns 10 comments, the oldest first, so on a pull request with more than 10
+comments the newest review comment is not in the answer.
 
 Fill in `references/reviewer-brief.md` and start the session with it: `initiation: "user_asked"`,
 `context: "fresh"`, `use_worktree: true`, `wake_when_done: true`, title
@@ -129,8 +141,9 @@ responses file (step 5) and never ask about the same finding twice.
 
 ### 5. Update the pull request
 
-Post one reply under the review comment. Create it with `parent.id` set to that comment's id, and read
-it back to see that it is a reply and not a new comment.
+Post one reply under the review comment. Create it with `BITBUCKET_CREATE_PULL_REQUEST_COMMENT` and
+`parent_comment_id` set to that comment's id, and read it back to see that it is a reply and not a
+new comment.
 
 ```markdown
 Answers to review round <n> of 5

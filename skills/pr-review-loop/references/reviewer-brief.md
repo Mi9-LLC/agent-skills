@@ -9,7 +9,8 @@ rounds in round 1, and add nothing about what you think of the code, what you fi
 Review the Bitbucket pull request <URL> with the `pr-review` skill: call it with the Skill tool, with
 the arguments `<URL or number> --re-review <full | new-commits>`, and follow it from start to end.
 This is review round <n> of at most 5. If the Skill tool does not list it, read
-`~/.claude/skills/pr-review/SKILL.md` and follow that file.
+`~/.claude/skills/pr-review/SKILL.md` and follow that file; its folder is the skill's base directory,
+so use that folder where the file says `${CLAUDE_SKILL_DIR}`.
 
 [From round 2] The responses file is `<absolute path>`. It holds the author's answers to earlier
 findings. Check each answer "wrong" against the code, as the skill says for a responses file. A
@@ -24,7 +25,8 @@ Additions to the skill for this run:
    result only from that comment, so a review that is only in your reply or in the report file does
    not count.
 2. In the posted comment, list EVERY finding of every severity, not only CRITICAL and the top five
-   HIGH. For each one: an id (R<n>-1, R<n>-2, ...), the severity, file and line, what goes wrong with
+   HIGH. For each one: an id made of the round and the finding's number in your report (R<n>-H1,
+   R<n>-M2, ...), so one finding has one id, the severity, file and line, what goes wrong with
    concrete steps or input, the evidence, and the smallest fix. Later rounds read the findings from
    this comment.
 3. Report real problems only. No extra abstractions, no style wishes without a written project rule,
@@ -44,6 +46,10 @@ Additions to the skill for this run:
 5. Read and comment only. Do not change code, push, merge, approve, or edit the description. Do not
    change files in another worktree or in the main checkout.
 6. Ask no questions. When you cannot finish, stop and give the reason.
+7. Every time you read the pull request's comments, call
+   `BITBUCKET_GET_REPOSITORIES_PULLREQUESTS_COMMENTS` with `sort: "-created_on"` and `pagelen: 100`,
+   and read the next page while the response has `next`. With the defaults the tool returns 10
+   comments, the oldest first, and the newest `Code review by pr-review` comment can be missing.
 
 Your last message, and your recap if you give one, starts with one of these lines:
 - REVIEW POSTED: comment <id>, head <hash>, <n> CRITICAL, <n> HIGH, <n> MEDIUM, <n> LOW

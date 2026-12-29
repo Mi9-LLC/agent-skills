@@ -1088,7 +1088,7 @@ npx skills add https://github.com/Mi9-LLC/agent-skills --skill pr-review
 
 **What it does not do.** Merge, approve, decline or force-push. Fix problems that are older than the pull request: it lists them. Work on GitHub. Review only once without changing code: that is [`pr-review`](#pr-review). Have the fixes of round 5 reviewed: it pushes them and says that no review has seen them.
 
-**What it produces.** On the pull request: one review comment and one reply per round, and a corrected description when a fix made it wrong. On the branch: at most one commit per round. In the chat: the findings per round with their outcomes, everything not fixed with the reason, and the state of the build.
+**What it produces.** On the pull request: one review comment per round, one reply under each review that had findings, and a corrected description when a fix made it wrong. On the branch: at most one commit per round. In the chat: the findings per round with their outcomes, everything not fixed with the reason, and the state of the build.
 
 **Example.**
 

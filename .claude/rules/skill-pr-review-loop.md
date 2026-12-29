@@ -26,6 +26,18 @@ The full `CLAUDE.md` entry for the `pr-review-loop` skill: what it does, the dec
 
 No `allowed-tools` and no `disallowed-tools`: the lead needs its full tool set, and the Composio tools are the user's own registration. No model pin.
 
+## Review of the pull request that added the skill (2026-12-29)
+
+A review by reading found 3 MEDIUM and 4 LOW problems, all fixed in the same pull request:
+
+- **The comment list has pages.** The Composio tool `BITBUCKET_GET_REPOSITORIES_PULLREQUESTS_COMMENTS` returns 10 comments per call, the oldest first, and the loop adds 9 comments in 5 rounds. The lead and the brief now read with `sort: "-created_on"`, `pagelen: 100` and the next pages. The brief says it too, because `pr-review` finds its marker comment with one call and was not changed.
+- **A new worktree has no installed dependencies.** The checks would fail for a reason outside the change, and step 4 sends such a failure to the user. The lead now installs with the command the repository's CI runs.
+- **A URL of another repository.** The lead fixes in the current checkout, so it now stops when the URL's repository is not that checkout's `origin`.
+- **`parent_comment_id`** is the reply parameter of the Composio tool; the text had the Bitbucket REST field `parent.id`.
+- **Finding ids** in the comment now carry the report's number (`R2-H1`), so the comment and the report of one review use one id per finding.
+- **The fallback** that reads `~/.claude/skills/pr-review/SKILL.md` now names that folder as `${CLAUDE_SKILL_DIR}`, which the scripts of `pr-review` need.
+- **`README.md`** said "one reply per round"; a review with no findings gets no reply.
+
 ## Tests
 
 Checked on 2026-12-29: the frontmatter parses with a strict YAML parser, and the waiting command of the brief ends in the same turn when the last of two files, written by a background command, appears.
