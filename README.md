@@ -85,6 +85,7 @@ Install either skill this way **instead of** `npx skills add`, not as well: both
 | Skill | What it does |
 |---|---|
 | [`pr-review`](#pr-review) | Reviews a Bitbucket pull request end to end through the Composio MCP tools: pins a throwaway checkout of the PR head so line numbers cannot move, runs a parallel diff pass (`CLAUDE.md` compliance + bugs) whose every finding a separate subagent has to confirm, then a verification pass that settles the claims in the commit messages and the description against primary sources. Writes `docs/reviews/pr-review-<repo>-<n>.md` and posts one self-contained summary comment without asking. Read and comment only; Bitbucket only, never GitHub. Pins `opus` (the latest Opus). |
+| [`pr-review-loop`](#pr-review-loop) | Repeats `pr-review` on an open Bitbucket pull request and fixes the valid findings between the rounds. Each round a new Claude Code session posts every finding; the session you started checks each one against the code, fixes the valid ones, pushes, and replies with the outcome of each finding. Stops when a review has nothing open, after 5 rounds at most. Manual-only, desktop app only. Never merges, approves or force-pushes. |
 | [`pr-review-request`](#pr-review-request) | Writes the Google Chat message that asks colleagues to review one or more open pull requests: the team header (ticket and title line in bold, one mention line, one link line per pull request) followed by two short plain paragraphs, why the change was made and what was done, written to read like a person typed them and with no file names. Every number, limit and reason is read from the pull request, its commits, its diff or the ticket; nothing is guessed. Output is one code block to paste; it posts nothing and writes no file. It does not review the pull request (that is `pr-review`). |
 
 ### Documentation and writing
@@ -1063,6 +1064,52 @@ npx skills add https://github.com/Mi9-LLC/agent-skills --skill pr-review
 ```
 
 **Full definition:** [`skills/pr-review/SKILL.md`](skills/pr-review/SKILL.md) (plus the report template and the severity rubric under `references/`, and `pin-pr-head.sh` / `shellcheck-safe.sh` under `scripts/`). Written at Mi9 out of a run of real Bitbucket reviews; the rubric's examples are the cases those reviews actually turned on. Not adapted from an external project. Description trigger sweep on 2026-09-16 under real registration (`evals/pr-review/`): 6/6 Bitbucket positives fired, 7/8 hard negatives quiet; the one miss is a bare "review PR 29" in a GitHub checkout, which the skill body stops by asking for the repository. First live run the same day (PR 300 of `licensing-and-deployment-portal`, `--no-comment`): approve, 0 findings. Re-run on 2026-12-16 with `claude-opus-5-5` after the exclusion was changed to name "Review request for <URL>": 6/6 positives fired and 8/8 hard negatives stayed quiet (`evals/pr-review/description-ab-2026-12-16.md`).
+
+---
+
+## `pr-review-loop`
+
+**What it does.** Takes an open Bitbucket pull request from "needs a review" to "every finding has an answer". Each round starts a new Claude Code session that runs [`pr-review`](#pr-review) and posts every finding on the pull request. The session you started then checks each finding against the code, fixes the valid ones in one commit, runs the project's checks, pushes, and replies under the review comment with a table: fixed, wrong (with the evidence), or valid but not fixed (with the reason), and the count of findings still open per severity. Then a new session reviews the new commits and checks every earlier answer. The run ends when a review has nothing open, or after 5 rounds.
+
+**Why separate sessions.** A session that wrote or fixed the code tends to agree with itself. The reviewer therefore starts with an empty context, gets no opinion about the code, and never fixes anything; the fixing session never reviews. When the fixing session calls every finding wrong and changes nothing, one more round lets a new reviewer check those reasons.
+
+**Requirements.** The Claude Code desktop app: the skill needs the app's tool that starts a session, and in a terminal it says so and stops. The Composio MCP server with a Bitbucket connection. [`pr-review`](#pr-review) installed, in a version that knows `--re-review`. The right to push to the pull request's branch.
+
+**How to run.** **Manual-only** (`disable-model-invocation: true`), because it pushes commits and starts sessions. Typing the command is your approval for the pushes and replies of that run:
+
+```
+/pr-review-loop https://bitbucket.org/<workspace>/<repo>/pull-requests/<n>
+/pr-review-loop <n>        # the repository of the current checkout
+```
+
+**Use it for.** Your own pull request before you ask a colleague for a review, and a pull request that an agent wrote.
+
+**When it asks you.** A fix needs a product decision, a reviewer does not accept the reason for "wrong", the push is refused, a check fails for a reason outside the change, a review session twice posts nothing, or someone else opened the pull request. Otherwise it runs without questions.
+
+**What it does not do.** Merge, approve, decline or force-push. Fix problems that are older than the pull request: it lists them. Work on GitHub. Review only once without changing code: that is [`pr-review`](#pr-review). Have the fixes of round 5 reviewed: it pushes them and says that no review has seen them.
+
+**What it produces.** On the pull request: one review comment and one reply per round, and a corrected description when a fix made it wrong. On the branch: at most one commit per round. In the chat: the findings per round with their outcomes, everything not fixed with the reason, and the state of the build.
+
+**Example.**
+
+```
+You: /pr-review-loop https://bitbucket.org/<workspace>/<repo>/pull-requests/29
+-> Round 1: 4 findings (1 HIGH, 1 MEDIUM, 2 LOW). 3 fixed in 1a2b3c4, 1 wrong: the null case is
+   already handled in the caller.
+   Round 2: no new findings; the reviewer accepted the reason. Clean.
+   All checks passed, the build is green. Nothing merged.
+   Next: /pr-review-request https://bitbucket.org/<workspace>/<repo>/pull-requests/29
+```
+
+**Pairs with.** [`pr-review`](#pr-review) does each review. [`pr-review-request`](#pr-review-request) asks your colleagues for a review after a clean run.
+
+**Install.**
+
+```
+npx skills add https://github.com/Mi9-LLC/agent-skills --skill pr-review-loop
+```
+
+**Full definition:** [`skills/pr-review-loop/SKILL.md`](skills/pr-review-loop/SKILL.md) (plus the text each review session gets, `references/reviewer-brief.md`). Written at Mi9 on 2026-12-29 from a review loop that was first run by hand.
 
 ---
 

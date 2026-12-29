@@ -1,0 +1,188 @@
+---
+name: pr-review-loop
+description: >-
+  Review and fix an open Bitbucket pull request in rounds. Each round starts a new Claude Code
+  session that runs pr-review and posts every finding on the pull request; this session checks each
+  finding against the code, fixes the valid ones, pushes, and replies with the outcome of each one.
+  Repeats until a review has nothing open, 5 rounds at most. Pushes commits to the pull request
+  branch; never merges, approves or force-pushes. Needs the Claude Code desktop app and the Composio
+  MCP tools for Bitbucket.
+argument-hint: "<pull request URL | number>"
+disable-model-invocation: true
+---
+
+# Review and fix a pull request in rounds
+
+You (the session that loaded this skill) are the **lead**. Each round, a new session, the
+**reviewer**, reviews the pull request with the `pr-review` skill and posts its findings. You check
+the findings, fix the valid ones and answer all of them on the pull request.
+
+The two roles stay apart for one reason: a session that wrote or fixed the code tends to agree with
+itself. So never do the review yourself, never replace the reviewer with a subagent of yours, and
+never tell a reviewer what you think of the code.
+
+## Rules
+
+1. **Never merge, approve, decline or force-push.**
+2. **Typing the command is the user's approval** for the pushes, replies and description corrections
+   of this run, on this pull request only. Do not ask again for each round.
+3. **A finding is a claim.** Check it before you change anything, and change nothing for a finding
+   that is wrong.
+4. **Smallest fix.** No new abstraction, no clean-up of code next to it, no change that has no effect
+   for a user or a maintainer.
+5. **Every finding gets an answer on the pull request**, at every severity.
+6. Never put a key, token, password or connection string into a comment, a commit or a brief.
+
+## Before round 1
+
+1. **Tools.** `mcp__ccd_session__start_session` and the Composio tools must be there; load them with
+   `ToolSearch` when they are deferred. `pr-review` must be installed and must know `--re-review`.
+   When something is missing, name it and stop. Do not go on with a subagent or with `gh`.
+2. **The pull request.** A bare number means the repository of `git remote get-url origin`. Fetch it:
+   it must be open and not a draft. Note the source branch, the head commit, the author and the
+   description. Stop when the source branch is in another repository (a fork).
+3. **Where you fix.** Fetch the source branch. Use the current checkout when it is on that branch, has
+   no local changes and is equal to the remote branch. Otherwise leave it alone and make a worktree:
+
+   ```bash
+   git worktree add --detach <new folder> origin/<source branch>
+   ```
+
+   `--detach` is needed because git refuses to check out a branch that is checked out somewhere else.
+   Push from it with `git push origin HEAD:<source branch>`. When the user's local branch has commits
+   that are not pushed, say so: the review does not see them.
+4. **Someone else's pull request.** When the author is not the user, ask once whether you may push to
+   it. On a no, stop.
+5. **The project's checks.** Read the repository's `CLAUDE.md` for its rules and for the checks a
+   change must pass.
+6. **Tell the user** in one or two lines that the run has started, that they can open each review
+   session, and that a message from them continues the run if it goes quiet: after many automatic
+   wake-ups in a row the app can stop waking this session.
+
+## Each round
+
+### 1. Start the reviewer
+
+Note the id of the newest comment whose first line is `Code review by pr-review`, or that there is
+none, and note the head commit. Step 2 needs both.
+
+Fill in `references/reviewer-brief.md` and start the session with it: `initiation: "user_asked"`,
+`context: "fresh"`, `use_worktree: true`, `wake_when_done: true`, title
+`Review pull request <number> (round <n>)`.
+
+| Round | Argument for `pr-review` |
+|---|---|
+| 1 | `--re-review full`: the whole pull request, also when an older review is already there |
+| 2 to 5 | `--re-review new-commits`: the new commits and the status of every earlier finding |
+
+If the app refuses the start, send the same brief with `initiation: "own_initiative"` and tell the
+user to start the card. Then end your turn. Do not wait in a loop and do not review in the meantime.
+
+### 2. Read the result
+
+When a note about the reviewer arrives, read the comments from Bitbucket. The note quotes only part
+of the result, and it can be about a turn in the middle of the review.
+
+- **There is a newer `Code review by pr-review` comment than the one you noted.** That is the result.
+  Its `Reviewed at head` line must name the head you noted, or a later one. If the branch has moved
+  since, fetch it before you fix anything.
+- **There is none, and the reviewer still works or waits for its agents.** End your turn. The next
+  note wakes you.
+- **There is none, and the reviewer has stopped.** Its last message starts with `REVIEW STOPPED` and
+  gives the reason. When the pull request was merged, declined or made a draft, end the run. Otherwise
+  start the same round once more with a new session. If that one also posts nothing, tell the user the
+  reason and ask how to go on.
+
+### 3. Check each finding
+
+Read the code a finding names, and what calls it. Reproduce the failure when that is cheap: a small
+test, a command, a search. Then give the finding one outcome:
+
+| Outcome | When |
+|---|---|
+| **Fixed** | The finding is true and worth a change. If only a part is true, fix that part and say so. |
+| **Wrong** | The code does not do what the finding says. Quote the evidence. |
+| **Valid, not fixed** | True, but the fix would cost more than the problem, or the problem is older than the pull request, or the user decided so. Give the reason. |
+
+Do not choose "valid, not fixed" to avoid work: a true CRITICAL or HIGH finding in new code is fixed,
+or the user decides.
+
+Ask the user, one question at a time, only when a fix needs a product decision, or when a reviewer
+has read your reason for "wrong" and still reports the finding as not fixed. Keep the answer in the
+responses file (step 5) and never ask about the same finding twice.
+
+### 4. Fix and push
+
+1. When behavior is wrong, first write a test that fails because of it.
+2. Make the smallest change that fixes the finding.
+3. Run the project's checks, all of them. When one fails because of your change, repair the change.
+   When it fails for another reason, show the user the output and ask.
+4. Make one commit for the round, in the repository's own commit format. Name what changed, not the
+   review.
+5. Fetch the branch again, then push without force. When the push is refused because someone else
+   pushed, rebase your one commit on the new head, run the checks again and push once more. When it is
+   refused for another reason, stop and ask the user.
+
+### 5. Update the pull request
+
+Post one reply under the review comment. Create it with `parent.id` set to that comment's id, and read
+it back to see that it is a reply and not a new comment.
+
+```markdown
+Answers to review round <n> of 5
+
+| Finding | Severity | Outcome | Reason or commit |
+|---|---|---|---|
+| <id and short title> | MEDIUM | Fixed | <hash>: <what changed> |
+| <id and short title> | LOW | Wrong | <evidence> |
+
+Findings still open:
+
+| Severity | Count |
+|---|---|
+| CRITICAL | 0 |
+| HIGH | 0 |
+| MEDIUM | 0 |
+| LOW | 0 |
+
+Checks: <commands and results>
+```
+
+"Fixed" and "Valid, not fixed" are not open. "Wrong" stays open until a reviewer has accepted the
+reason. When the review had no findings, post no reply: its comment already shows 0.
+
+When a fix made the description wrong, read the live description again, because others may have edited
+it, and change only the wrong part.
+
+Write every "wrong" and "valid, not fixed" of this and earlier rounds to
+`<scratchpad>/pr-<number>-responses.md`: the finding, the outcome, the reason with its evidence, and
+the user's answer if there is one. The next reviewer reads this file.
+
+### 6. Go on or stop
+
+| State | Next |
+|---|---|
+| The review had nothing open: no findings, and none of the earlier ones not fixed | Stop. The run is clean. |
+| You pushed something, and this was round 1 to 4 | Next round. |
+| Nothing pushed, at least one finding "wrong", round 1 to 4 | Next round. The head did not move, so the reviewer only checks your reasons. |
+| Nothing pushed, and everything left is "valid, not fixed" | Stop. |
+| Round 5 is done | Stop. When you pushed in round 5, say that no review has seen those commits. |
+
+The count of rounds is on the pull request, in the first line of each reply. Read it there when your
+context was summarized. A round that was started again because the reviewer posted nothing counts once.
+
+## End of the run
+
+Report in short, plain sentences:
+
+- the link to the pull request, and whether the last review was clean;
+- per round: the number of findings per severity and their outcomes;
+- everything that is not fixed, with the reason, and the older problems the reviews named;
+- the commits, the result of the checks, and the state of the build on the pull request;
+- what was not checked.
+
+Remove the worktree you made in "Before round 1" when it is clean and pushed. Offer to archive the
+review sessions; archive them only on a yes.
+
+End with one `Next:` line: `/pr-review-request <pull request URL>` after a clean run, otherwise the
+one thing the user has to decide.
