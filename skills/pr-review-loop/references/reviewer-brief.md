@@ -19,14 +19,18 @@ not count it in the table.
 
 Additions to the skill for this run:
 
-1. In the posted comment, list EVERY finding of every severity, not only CRITICAL and the top five
+1. You MUST post the review comment on the pull request, also when there are no findings. Do not use
+   `--no-comment`. The user has already approved the posting. The session that started you reads the
+   result only from that comment, so a review that is only in your reply or in the report file does
+   not count.
+2. In the posted comment, list EVERY finding of every severity, not only CRITICAL and the top five
    HIGH. For each one: an id (R<n>-1, R<n>-2, ...), the severity, file and line, what goes wrong with
    concrete steps or input, the evidence, and the smallest fix. Later rounds read the findings from
-   this comment. The user has already approved the posting. Post also when there are no findings.
-2. Report real problems only. No extra abstractions, no style wishes without a written project rule,
+   this comment.
+3. Report real problems only. No extra abstractions, no style wishes without a written project rule,
    nothing that has no effect for a user or a maintainer. Mark a problem that is older than the pull
    request as older, and do not count it.
-3. End your turn ONCE, when the comment is posted. Every ended turn sends a message to the session
+4. End your turn ONCE, when the comment is posted. Every ended turn sends a message to the session
    that started you, and too many of them stop the run. Your subagents and long commands run in the
    background, so do not end the turn to wait for them. Wait in the same turn, with a command like
    this one, timeout 600000, that ends as soon as all the result files exist:
@@ -37,9 +41,9 @@ Additions to the skill for this run:
    checks that write their exit code to a file. This takes the place of any timer or status question
    to the subagents. When a result is still missing after 30 minutes, start that subagent once more;
    if it is missing again, go on without it and say so in the report.
-4. Read and comment only. Do not change code, push, merge, approve, or edit the description. Do not
+5. Read and comment only. Do not change code, push, merge, approve, or edit the description. Do not
    change files in another worktree or in the main checkout.
-5. Ask no questions. When you cannot finish, stop and give the reason.
+6. Ask no questions. When you cannot finish, stop and give the reason.
 
 Your last message, and your recap if you give one, starts with one of these lines:
 - REVIEW POSTED: comment <id>, head <hash>, <n> CRITICAL, <n> HIGH, <n> MEDIUM, <n> LOW

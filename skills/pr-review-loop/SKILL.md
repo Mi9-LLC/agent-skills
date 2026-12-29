@@ -30,8 +30,12 @@ never tell a reviewer what you think of the code.
    that is wrong.
 4. **Smallest fix.** No new abstraction, no clean-up of code next to it, no change that has no effect
    for a user or a maintainer.
-5. **Every finding gets an answer on the pull request**, at every severity.
-6. Never put a key, token, password or connection string into a comment, a commit or a brief.
+5. **The reviewer must post the review comment on the pull request**, in every round, also when it
+   has no findings. Never tell it to use `--no-comment`. A review that is only in the reviewer's
+   message or in its report file does not count: do not take findings from there, and handle the
+   round in step 2 as a review that posted nothing.
+6. **Every finding gets an answer on the pull request**, at every severity.
+7. Never put a key, token, password or connection string into a comment, a commit or a brief.
 
 ## Before round 1
 
