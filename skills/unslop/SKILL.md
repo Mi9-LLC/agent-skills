@@ -1,19 +1,16 @@
 ---
 name: unslop
-description: >
-  Edit human-facing prose to remove the patterns that mark text as AI-written: puffery,
-  AI vocabulary ("delve", "crucial", "landscape"), "not just X, but Y", forced groups of
-  three, em-dash and colon overuse, bold-label lists, title-case headings, chatbot phrases,
-  filler, hedging, abstract metaphor nouns ("substrate", "north star"), passive voice, and
-  feeling-words in place of facts. Use when the user asks to unslop, de-AI, humanize, or
-  clean up text, or to make writing "sound less like AI" — for documentation, README files,
-  blog posts, emails, announcements, PR descriptions, and other prose people will read.
-  Also apply on your own when writing a new documentation page, README, or announcement.
-  Do NOT use on code, code comments, commit messages, or Claude's own chat replies - the
-  length, wording, and AI tells of a chat reply are clear-and-short's job, including when the
-  user asks to humanize the replies themselves ("humanize your responses", "your answers sound
-  like ChatGPT"); this skill takes the request only when it names prose other people will read.
-  Do NOT change the meaning, facts, numbers, or the technical terms of the text.
+description: >-
+  Edit human-facing prose to remove the patterns that mark text as AI-written: puffery, AI
+  vocabulary ("delve", "crucial", "landscape"), "not just X, but Y", forced groups of three,
+  em-dash and colon overuse, bold-label lists, title-case headings, chatbot phrases, filler,
+  hedging, abstract metaphor nouns, passive voice, and feeling-words in place of facts. Use when
+  the user asks to unslop, de-AI, humanize, or clean up text, or to make writing "sound less like
+  AI": documentation, README files, blog posts, emails, announcements, PR descriptions, and other
+  prose people will read. Also apply on your own when writing a new documentation page, README, or
+  announcement. Do NOT use on code, code comments, commit messages, or Claude's own chat replies:
+  "humanize your responses" and "your answers sound like ChatGPT" belong to clear-and-short. Do
+  NOT change the meaning, facts, numbers, or technical terms of the text.
 ---
 
 # Unslop

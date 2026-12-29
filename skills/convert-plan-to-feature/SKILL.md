@@ -1,23 +1,17 @@
 ---
 name: convert-plan-to-feature
 description: >-
-  Break an approved plan into separately-trackable, per-feature implementation
-  specs under a dedicated `docs/plans/{initiative}/` subfolder — a
-  REQUIREMENTS.md index plus one `features/NN - {name}.md` file per unit of
-  work, each with requirements, technical steps (real file paths), dependencies,
-  and acceptance criteria. Use this WHENEVER the user has a finished/approved
-  plan (from plan mode, or an existing plan file under docs/plans/) and wants it
-  decomposed, split, or broken down for separate tracking. Trigger on phrases
-  like "convert this plan into features", "split the plan up", "break this into
-  per-feature files", "turn the plan into implementation specs", "make a feature
-  breakdown of this approved plan", or any request to take a single big plan and
-  produce one trackable file per feature. Do NOT use to design a feature from
-  scratch with no plan yet (new-feature), to review/critique a plan
-  (plan-eng-review), or in a repository that mandates its own spec workflow
-  (e.g. OpenSpec repos, where the change's tasks.md owns the breakdown — there,
-  port this skill's execution rigor (model rubric, parallel groups, acceptance
-  criteria, standing implementer instructions) into that artifact instead of
-  creating a parallel breakdown).
+  Break an approved plan into implementation specs, one per feature, under
+  `docs/plans/{initiative}/`: a REQUIREMENTS.md index plus one `features/NN - {name}.md` file per
+  unit of work, each with requirements, technical steps (real file paths), dependencies, and
+  acceptance criteria. Use this WHENEVER the user has a finished or approved plan (from plan mode,
+  or a plan file under docs/plans/) and wants it decomposed, split, or broken down for separate
+  tracking: "convert this plan into features", "split the plan up", "break this into per-feature
+  files", "turn the plan into implementation specs", "make a feature breakdown of this approved
+  plan". Do NOT use to design a feature with no plan yet (new-feature), to review a plan
+  (plan-eng-review), or in a repository with its own spec workflow, such as an OpenSpec repo,
+  where the change's tasks.md owns the breakdown: there, put this skill's execution rigor (model
+  rubric, parallel groups, acceptance criteria, standing implementer instructions) into that file.
 allowed-tools: Read, Write, Glob, Grep, AskUserQuestion
 disallowed-tools: Edit, NotebookEdit
 ---

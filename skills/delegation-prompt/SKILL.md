@@ -1,21 +1,17 @@
 ---
 name: delegation-prompt
 description: >-
-  Write a paste-ready prompt that briefs a DIFFERENT session, agent, or teammate
-  to carry out a follow-up task on work this session just finished. Use whenever
-  the user asks for "a prompt for another session", "write me a prompt to review
-  this", "give me something to paste into a fresh session so it can do the next
-  job", "brief another agent to test/port/audit this", or otherwise wants to hand
-  a new job to someone who was not part of this conversation. Trigger it even
-  when the user only says "generate the prompt" or "write it up for the reviewer"
-  after finishing a piece of work, because that is the same request. The skill
-  decides whether the receiving session is CHECKING this session's work (in which
-  case it withholds this session's conclusions, so the reviewer verifies the work
-  instead of agreeing with the answer) or EXTENDING it (in which case it hands
-  over everything already worked out). Do NOT use it to save context so the SAME work
-  can continue after a pause or a full context window, which is session-handoff's
-  job; and do NOT use it to perform the follow-up task yourself, which is what
-  the user is explicitly asking someone else to do.
+  Write a paste-ready prompt that briefs a DIFFERENT session, agent, or teammate to carry out a
+  follow-up task on work this session just finished. Use whenever the user asks for "a prompt for
+  another session", "write me a prompt to review this", "give me something to paste into a fresh
+  session so it can do the next job", "brief another agent to test/port/audit this", or otherwise
+  hands a new job to someone who was not part of this conversation, also when the user only says
+  "generate the prompt" or "write it up for the reviewer" after finishing a piece of work. The
+  skill decides whether the receiver is CHECKING this session's work (it then withholds this
+  session's conclusions, so the reviewer verifies instead of agreeing) or EXTENDING it (it then
+  hands over everything already worked out). Do NOT use it to save context so the SAME work can
+  continue after a pause or a full context window (session-handoff), or to perform the follow-up
+  task yourself.
 ---
 
 # Delegation prompt

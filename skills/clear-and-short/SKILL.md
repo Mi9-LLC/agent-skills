@@ -1,20 +1,17 @@
 ---
 name: clear-and-short
-description: >
+description: >-
   Use when the user asks for shorter, simpler, less repetitive, or less AI-sounding chat replies,
-  or invokes /clear-and-short: "be brief", "keep it short", "from now on keep it short", "too many
-  words", "shorter answers", "you are too verbose", "stop repeating yourself", "use fewer tokens",
-  "stop narrating every tool call", "use simple English", "plain English", "I am not a native
-  speaker" - and the voice asks aimed at Claude's own replies: "humanize your responses", "remove
-  the AI tells", "your replies sound like ChatGPT", "stop writing like an AI", "de-AI your
-  answers" - which ask for a different voice, not for shorter replies. Invoke it on the first such
-  request, even when the same message also asks an ordinary question - answering shorter or plainer
-  once is not a substitute, because loading the skill is what makes the change hold for the whole
-  session and what protects the detail that must never be cut. Stays on until the user says "normal
-  mode" or "stop clear-and-short". Do NOT use to shorten or de-AI code, comments, commit messages,
-  documentation, PR/issue/ticket text, memory files, or prose written for other people to read -
-  that is unslop's job; this skill owns only the length, wording, and AI tells of Claude's own chat
-  replies.
+  or invokes /clear-and-short: "be brief", "keep it short", "too many words", "shorter answers",
+  "you are too verbose", "stop repeating yourself", "use fewer tokens", "stop narrating every tool
+  call", "use simple English", "plain English", "I am not a native speaker"; or for a different
+  voice in Claude's own replies: "humanize your responses", "remove the AI tells", "your replies
+  sound like ChatGPT", "stop writing like an AI", "de-AI your answers". Invoke it on the first
+  such request, even when the message also asks an ordinary question: one shorter answer is not a
+  substitute, because only the loaded skill keeps the change for the whole session. Stays on until
+  "normal mode" or "stop clear-and-short". Do NOT use to shorten or de-AI code, comments, commit
+  messages, documentation, PR/issue/ticket text, memory files, or prose for other people to read
+  (unslop): this skill owns only Claude's own chat replies.
 ---
 
 # Clear and short
